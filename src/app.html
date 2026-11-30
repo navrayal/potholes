@@ -3,10 +3,10 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-		<meta name="description" content="The Pothole Museum: a community collection of the potholes in your city. Snap one, add its location and put it on display." />
 		<meta name="keywords" content="pothole, road damage, report, community, voting, street repair" />
 		<meta name="author" content="d.veloper" />
 		<meta name="theme-color" content="#faf7f2" />
+		<!-- Title, description and link preview tags are set per page in +page.svelte -->
 		<!-- Apply the saved or system theme before first paint, so there is no flash -->
 		<script>
 			try {
@@ -18,23 +18,7 @@
 				}
 			} catch (e) {}
 		</script>
-		
-		<!-- Open Graph / Social Media -->
-		<meta property="og:type" content="website" />
-		<meta property="og:title" content="MarkMyPothole - The Pothole Museum" />
-		<meta property="og:description" content="Your city's finest potholes, finally on display." />
-		
 		<link rel="icon" type="image/svg+xml" href="/assets/hole-emoji-smiley-svgrepo-com.svg" />
-		<title>MarkMyPothole - The Pothole Museum</title>
-		
-		<!-- Preload fonts for faster LCP -->
-		<!-- <link rel="preconnect" href="https://fonts.googleapis.com" />
-		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-		<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap" />
-		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap" /> -->
-		
-		<!-- Local fonts are defined in app.css -->
-		
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

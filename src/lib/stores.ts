@@ -1,15 +1,3 @@
-import { writable, derived } from 'svelte/store';
-
-// App state stores
-export const darkMode = writable(true);
-export const soundEnabled = writable(true);
-export const reports = writable<Report[]>([]);
-export const loading = writable(true);
-export const showUpload = writable(false);
-export const showMap = writable(false);
-export const showMobileMenu = writable(false);
-export const selectedPothole = writable<Report | null>(null);
-
 // Types
 export interface Report {
   id: string;
@@ -21,13 +9,10 @@ export interface Report {
   isLocal?: boolean;
 }
 
-// Derived stores
-export const top3 = derived(reports, ($reports) => 
-  [...$reports].sort((a, b) => b.votes - a.votes).slice(0, 3)
-);
+type ReportLocation = Report['location'] | null | undefined;
 
 // Severity configuration
-// note: the curator's description shown on each exhibit label
+// note: the joke line shown with each pothole
 export const SIZES = [
   { level: 1, label: 'Mild', color: 'bg-emerald-500', note: 'An early, modest work. Rattles teeth, spares tyres.' },
   { level: 2, label: 'Moderate', color: 'bg-emerald-500', note: 'A favourite among commuters and their spines.' },
@@ -69,7 +54,7 @@ export function getSizeFromSeverity(sev: number) {
   return SIZES.find(s => s.level === Number(sev)) || SIZES[0];
 }
 
-export function getDisplayLocation(loc: string | { lat: number; lng: number; name?: string } | null): string {
+export function getDisplayLocation(loc: ReportLocation): string {
   if (!loc) return 'Somewhere on Earth';
   if (typeof loc === 'object' && !Array.isArray(loc)) {
     return loc.name || 'Unknown Location';
@@ -82,25 +67,155 @@ export function getDisplayLocation(loc: string | { lat: number; lng: number; nam
   return 'Somewhere on Earth';
 }
 
-export function formatDate(dateStr: string): string {
-  if (!dateStr) return 'Unknown';
-  try {
-    const date = new Date(dateStr);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-    
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (diffDays === 1) return 'Yesterday';
-    if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  } catch {
-    return 'Unknown';
+// The whole address as typed or found, without any GPS suffix; empty when there is none
+export function fullLocation(loc: ReportLocation): string {
+  if (!loc) return '';
+  const text = typeof loc === 'string' ? loc : loc.name || '';
+  if (text.startsWith('GPS:') || text === 'Unknown Location') return '';
+  return text.split(' (GPS:')[0].trim();
+}
+
+// Map coordinates of a report: stored ones, or the "GPS: lat, lng" text older reports carry
+export function coordsOf(loc: ReportLocation): { lat: number; lng: number } | null {
+  if (!loc) return null;
+  if (typeof loc === 'object') {
+    return Number.isFinite(loc.lat) && Number.isFinite(loc.lng) ? { lat: loc.lat, lng: loc.lng } : null;
   }
+  const match = loc.match(/GPS:\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+  if (!match) return null;
+  const lat = Number(match[1]);
+  const lng = Number(match[2]);
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return { lat, lng };
+}
+
+// The address to look up on the map, or '' when it is too vague to place (a single name like
+// "Samana" matches towns in several states, and a wrong pin is worse than none)
+export function geocodeQuery(loc: ReportLocation): string {
+  const text = fullLocation(loc);
+  return text.split(',').filter(part => part.trim()).length >= 2 ? text : '';
+}
+
+// Addresses to try in turn when the full one finds nothing: drop the most specific part each time,
+// keeping at least two parts, e.g. "Tanji Nagar, Kurar Village, Malad East, Mumbai" then "Kurar Village, Malad East, Mumbai"
+export function geocodeFallbacks(query: string, limit = 3): string[] {
+  const parts = query.split(',').map(part => part.trim()).filter(Boolean);
+  const tries: string[] = [];
+  for (let start = 0; parts.length - start >= 2 && tries.length < limit; start++) {
+    tries.push(parts.slice(start).join(', '));
+  }
+  return tries;
+}
+
+// Indian states and union territories, for the leaderboard
+export const STATES = [
+  'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana',
+  'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur',
+  'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana',
+  'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh',
+  'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry'
+];
+
+// The state named in an address, or null; longer names are tried first so "Uttar Pradesh" never matches "Pradesh" alone
+const STATE_PATTERNS = [...STATES]
+  .sort((a, b) => b.length - a.length)
+  .map(name => ({ name, pattern: new RegExp(`(^|[^a-z])${name.toLowerCase()}([^a-z]|$)`) }));
+
+export function stateOf(loc: ReportLocation): string | null {
+  const text = fullLocation(loc).toLowerCase();
+  if (!text) return null;
+  return STATE_PATTERNS.find(s => s.pattern.test(text))?.name ?? null;
+}
+
+// States ranked by total hits, then by number of potholes; reports with no known state are left out
+export function rankStates(list: Report[]): { state: string; potholes: number; hits: number }[] {
+  const totals = new Map<string, { state: string; potholes: number; hits: number }>();
+  for (const r of list) {
+    const state = stateOf(r.location);
+    if (!state) continue;
+    const row = totals.get(state) ?? { state, potholes: 0, hits: 0 };
+    row.potholes += 1;
+    row.hits += Number(r.votes) || 0;
+    totals.set(state, row);
+  }
+  return [...totals.values()].sort((a, b) => b.hits - a.hits || b.potholes - a.potholes || a.state.localeCompare(b.state));
+}
+
+// Pothole ids this browser has already voted for. Earlier versions kept a count per pothole
+// ("voteCounts"), so any pothole with a count above zero also counts as voted
+export function loadVotedIds(savedIds: string | null, savedCounts: string | null): Set<string> {
+  const ids = new Set<string>();
+  try {
+    const list = JSON.parse(savedIds || '[]');
+    if (Array.isArray(list)) list.forEach(id => ids.add(String(id)));
+  } catch {}
+  try {
+    const counts = JSON.parse(savedCounts || '{}');
+    if (counts && typeof counts === 'object' && !Array.isArray(counts)) {
+      for (const [id, n] of Object.entries(counts)) if (Number(n) > 0) ids.add(String(id));
+    }
+  } catch {}
+  return ids;
+}
+
+export function shareUrl(origin: string, id: string): string {
+  return `${origin}/?pothole=${encodeURIComponent(id)}`;
+}
+
+// A ready-to-send note to the local authority about one pothole
+export function authorityEmail(r: Report, link: string, now: Date = new Date()): { subject: string; body: string } {
+  const place = getDisplayLocation(r.location);
+  const address = fullLocation(r.location) || place;
+  const size = getSizeFromSeverity(r.severity);
+  const days = daysOnDisplay(r.created_at, now);
+  const votes = Number(r.votes) || 0;
+  const hitLine = votes === 1 ? '1 person has reported hitting it' : `${votes.toLocaleString('en-IN')} people have reported hitting it`;
+  const ageLine = days === null ? '' : days === 0 ? ' It was reported today.' : ` It was reported ${days.toLocaleString('en-IN')} ${days === 1 ? 'day' : 'days'} ago.`;
+  return {
+    subject: `Pothole at ${place}: ${hitLine}`,
+    body: [
+      'Hello,',
+      '',
+      `There is a pothole at ${address}. Residents rate it ${size.label.toLowerCase()} (${size.level} of 8), and ${hitLine}.${ageLine}`,
+      '',
+      `Photo and details: ${link}`,
+      '',
+      'Could you please arrange for it to be repaired?',
+      '',
+      'Thank you,',
+      'A resident'
+    ].join('\n')
+  };
+}
+
+export function authorityMailto(r: Report, link: string, now: Date = new Date()): string {
+  const { subject, body } = authorityEmail(r, link, now);
+  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+export function authorityPostUrl(r: Report, link: string): string {
+  const votes = Number(r.votes) || 0;
+  const who = votes === 1 ? '1 person has' : `${votes.toLocaleString('en-IN')} people have`;
+  const text = `${who} hit this pothole at ${getDisplayLocation(r.location)}. Still waiting for a fix. #potholes`;
+  return `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(link)}`;
+}
+
+export function formatDate(dateStr: string, now: Date = new Date()): string {
+  const date = new Date(dateStr);
+  if (!dateStr || Number.isNaN(date.getTime())) return 'Unknown';
+  const diffMs = now.getTime() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  const diffHours = Math.floor(diffMs / 3600000);
+  const diffDays = Math.floor(diffMs / 86400000);
+
+  if (diffMins < 1) return 'Just now';
+  if (diffMins < 60) return `${diffMins}m ago`;
+  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffDays === 1) return 'Yesterday';
+  if (diffDays < 7) return `${diffDays}d ago`;
+  // The year only appears once it is not this year, e.g. "Feb 23" or "Feb 23, 2025"
+  const sameYear = date.getFullYear() === now.getFullYear();
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: sameYear ? undefined : 'numeric' });
 }
 
 // Audio

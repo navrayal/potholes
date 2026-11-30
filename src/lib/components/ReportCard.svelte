@@ -6,6 +6,7 @@
 
   export let data: Report;
   export let onVote: () => void;
+  export let voted = false;
   export let onSelect: (data: Report) => void;
   export let soundEnabled: boolean;
 
@@ -44,7 +45,7 @@
     <p class="mt-3 text-[15px] leading-relaxed text-ink-2">{sizeInfo.note}</p>
 
     <div class="relative z-10 mt-auto pt-4 [&>button]:w-full">
-      <UpvoteButton {onVote} votes={data.votes} {soundEnabled} />
+      <UpvoteButton {onVote} {voted} votes={data.votes} {soundEnabled} />
     </div>
   </div>
 </article>

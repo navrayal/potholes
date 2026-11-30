@@ -1,20 +1,27 @@
 <script lang="ts">
-  import { X, ZoomIn, ZoomOut, RotateCcw, Maximize, Minimize, Share2, MapPin, CalendarDays } from 'lucide-svelte';
+  import { X, ZoomIn, ZoomOut, RotateCcw, Maximize, Minimize, Share2, MapPin, CalendarDays, Mail, Megaphone } from 'lucide-svelte';
   import UpvoteButton from './UpvoteButton.svelte';
   import DepthMeter from './DepthMeter.svelte';
-  import { getSizeFromSeverity, getDisplayLocation, formatDate, formatHits, playPopSound, type Report } from '$lib/stores';
+  import { getSizeFromSeverity, getDisplayLocation, fullLocation, formatDate, formatHits, playPopSound, shareUrl, authorityMailto, authorityPostUrl, type Report } from '$lib/stores';
   import { spring } from 'svelte/motion';
   import { fade } from 'svelte/transition';
 
   export let data: Report;
   export let onClose: () => void;
   export let onVote: () => void;
+  export let voted = false;
   export let soundEnabled: boolean;
 
   $: sizeInfo = getSizeFromSeverity(data.severity);
   // The full address, shown when it says more than the short place name
-  $: rawLocation = typeof data.location === 'string' ? data.location : data.location?.name || '';
-  $: fullAddress = rawLocation.startsWith('GPS:') || rawLocation === getDisplayLocation(data.location) ? '' : rawLocation.split(' (GPS:')[0];
+  $: fullAddress = fullLocation(data.location) === getDisplayLocation(data.location) ? '' : fullLocation(data.location);
+
+  // Links to this pothole, and ready-written messages for the local authority
+  let origin = '';
+  $: if (typeof window !== 'undefined') origin = window.location.origin;
+  $: link = shareUrl(origin, data.id);
+  $: emailHref = authorityMailto(data, link);
+  $: postHref = authorityPostUrl(data, link);
 
   const controlClass = 'flex h-10 w-10 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign';
 
@@ -143,24 +150,23 @@
 
   // Share functionality
   async function handleShare() {
-    const shareUrl = `${window.location.origin}?pothole=${data.id}`;
-    const shareText = `Check out this pothole at ${getDisplayLocation(data.location)}! ${sizeInfo.label} damage with ${data.votes} votes.`;
+    const shareText = `Look at this pothole at ${getDisplayLocation(data.location)}. ${sizeInfo.label}, and ${formatHits(data.votes).toLowerCase()}.`;
     
     if (navigator.share) {
       try {
         await navigator.share({
           title: 'MarkMyPothole Report',
           text: shareText,
-          url: shareUrl
+          url: link
         });
         shareStatus = 'Shared!';
       } catch (err) {
         if ((err as Error).name !== 'AbortError') {
-          await copyToClipboard(shareUrl);
+          await copyToClipboard(link);
         }
       }
     } else {
-      await copyToClipboard(shareUrl);
+      await copyToClipboard(link);
     }
     
     setTimeout(() => shareStatus = '', 2000);
@@ -302,11 +308,35 @@
           <p class="mt-1 text-[15px] leading-relaxed text-ink">{sizeInfo.note}</p>
         </figure>
 
+        <!-- Tag the authority: a ready-written email, or a public post -->
+        <section class="mt-2 rounded-2xl p-4 ring-1 ring-ink/10" aria-labelledby="authority-heading">
+          <h3 id="authority-heading" class="text-[13px] font-semibold">Get it fixed</h3>
+          <p class="mt-1 text-sm leading-snug text-ink-2">Send your council a ready-written note with the photo, or call it out in public.</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <a
+              href={emailHref}
+              class="flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-ink px-4 text-sm font-semibold text-gallery transition-colors hover:bg-ink/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+            >
+              <Mail size={16} aria-hidden="true" />
+              Email the council
+            </a>
+            <a
+              href={postHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-semibold ring-1 ring-ink/10 transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+            >
+              <Megaphone size={16} aria-hidden="true" />
+              Post on X
+            </a>
+          </div>
+        </section>
+
         <div class="mt-6 md:mt-auto md:pt-6">
           <p class="mb-3 text-center text-sm text-ink-2 tabular-nums">{formatHits(data.votes)}</p>
           <div class="flex gap-2">
             <div class="min-w-0 flex-1 [&>button]:h-12 [&>button]:w-full">
-              <UpvoteButton {onVote} votes={data.votes} {soundEnabled} />
+              <UpvoteButton {onVote} {voted} votes={data.votes} {soundEnabled} />
             </div>
             <button
               type="button"

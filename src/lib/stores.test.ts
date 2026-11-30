@@ -1,0 +1,277 @@
+import { describe, it, expect } from 'vitest';
+import {
+  daysOnDisplay, formatAge, formatHits, imageAt, getSizeFromSeverity, getDisplayLocation, fullLocation,
+  coordsOf, geocodeQuery, geocodeFallbacks, stateOf, rankStates, loadVotedIds, shareUrl, authorityEmail, authorityMailto, authorityPostUrl,
+  formatDate, type Report
+} from './stores';
+
+const NOW = new Date('2026-11-30T12:00:00Z');
+const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86400000).toISOString();
+
+function report(overrides: Partial<Report> = {}): Report {
+  return {
+    id: '113',
+    image_url: 'https://res.cloudinary.com/demo/image/upload/v1/pothole.jpg',
+    location: 'Goregaon, Mumbai, Maharashtra 400063, India',
+    severity: 2,
+    votes: 79,
+    created_at: daysAgo(280),
+    ...overrides
+  };
+}
+
+describe('daysOnDisplay', () => {
+  it('counts whole days since the report', () => {
+    expect(daysOnDisplay(daysAgo(280), NOW)).toBe(280);
+    expect(daysOnDisplay(daysAgo(0.5), NOW)).toBe(0);
+  });
+  it('never goes below zero for a future date', () => {
+    expect(daysOnDisplay(daysAgo(-3), NOW)).toBe(0);
+  });
+  it('returns null for a missing or invalid date', () => {
+    expect(daysOnDisplay('', NOW)).toBeNull();
+    expect(daysOnDisplay('not a date', NOW)).toBeNull();
+  });
+});
+
+describe('formatAge', () => {
+  it('describes the age in days', () => {
+    expect(formatAge(daysAgo(0), NOW)).toBe('New today');
+    expect(formatAge(daysAgo(1), NOW)).toBe('1 day old');
+    expect(formatAge(daysAgo(280), NOW)).toBe('280 days old');
+    expect(formatAge(daysAgo(1500), NOW)).toBe('1,500 days old');
+  });
+  it('is empty for a bad date', () => {
+    expect(formatAge('garbage', NOW)).toBe('');
+  });
+});
+
+describe('formatHits', () => {
+  it('handles none, one and many', () => {
+    expect(formatHits(0)).toBe('Nobody has admitted hitting it yet');
+    expect(formatHits(1)).toBe('1 person hit this');
+    expect(formatHits(123456)).toBe('1,23,456 people hit this');
+  });
+});
+
+describe('imageAt', () => {
+  it('asks Cloudinary for a resized copy', () => {
+    expect(imageAt('https://res.cloudinary.com/x/image/upload/v1/a.jpg', 600, 450))
+      .toBe('https://res.cloudinary.com/x/image/upload/w_600,h_450,c_fill,f_auto,q_auto/v1/a.jpg');
+  });
+  it('leaves other hosts alone', () => {
+    expect(imageAt('https://example.com/a.jpg', 600, 450)).toBe('https://example.com/a.jpg');
+  });
+});
+
+describe('getSizeFromSeverity', () => {
+  it('accepts numbers stored as text', () => {
+    expect(getSizeFromSeverity('6' as unknown as number).label).toBe('Extreme');
+  });
+  it('falls back to the mildest level for unknown values', () => {
+    expect(getSizeFromSeverity(99).label).toBe('Mild');
+    expect(getSizeFromSeverity(NaN).label).toBe('Mild');
+  });
+});
+
+describe('getDisplayLocation', () => {
+  it('shortens an address to its first part', () => {
+    expect(getDisplayLocation('Goregaon, Mumbai, Maharashtra')).toBe('Goregaon');
+    expect(getDisplayLocation('Samana ')).toBe('Samana');
+  });
+  it('uses the name of a stored location', () => {
+    expect(getDisplayLocation({ lat: 1, lng: 2, name: 'Andheri' })).toBe('Andheri');
+    expect(getDisplayLocation({ lat: 1, lng: 2 })).toBe('Unknown Location');
+  });
+  it('drops GPS text', () => {
+    expect(getDisplayLocation('Andheri East (GPS: 19.1, 72.8)')).toBe('Andheri East');
+    expect(getDisplayLocation('GPS: 19.1, 72.8')).toBe('Somewhere on Earth');
+  });
+  it('handles a missing location', () => {
+    expect(getDisplayLocation(null)).toBe('Somewhere on Earth');
+    expect(getDisplayLocation('')).toBe('Somewhere on Earth');
+  });
+});
+
+describe('fullLocation', () => {
+  it('keeps the whole address without the GPS suffix', () => {
+    expect(fullLocation('Andheri East, Mumbai (GPS: 19.1, 72.8)')).toBe('Andheri East, Mumbai');
+    expect(fullLocation({ lat: 1, lng: 2, name: 'Andheri, Mumbai' })).toBe('Andheri, Mumbai');
+  });
+  it('is empty when there is no address', () => {
+    expect(fullLocation('GPS: 19.1, 72.8')).toBe('');
+    expect(fullLocation('Unknown Location')).toBe('');
+    expect(fullLocation(undefined)).toBe('');
+  });
+});
+
+describe('coordsOf', () => {
+  it('reads stored coordinates', () => {
+    expect(coordsOf({ lat: 19.1, lng: 72.8 })).toEqual({ lat: 19.1, lng: 72.8 });
+  });
+  it('reads GPS text, with or without a name in front', () => {
+    expect(coordsOf('GPS: 19.123456, 72.876543')).toEqual({ lat: 19.123456, lng: 72.876543 });
+    expect(coordsOf('Darwin (GPS: -12.46, 130.84)')).toEqual({ lat: -12.46, lng: 130.84 });
+  });
+  it('rejects text without coordinates and impossible values', () => {
+    expect(coordsOf('Goregaon, Mumbai')).toBeNull();
+    expect(coordsOf('GPS: 95, 72')).toBeNull();
+    expect(coordsOf({ lat: NaN, lng: 72 })).toBeNull();
+    expect(coordsOf(null)).toBeNull();
+  });
+});
+
+describe('geocodeQuery', () => {
+  it('uses addresses with at least two parts', () => {
+    expect(geocodeQuery('Dwarahat, Uttarakhand 263653')).toBe('Dwarahat, Uttarakhand 263653');
+    expect(geocodeQuery({ lat: NaN, lng: NaN, name: 'Andheri, Mumbai' })).toBe('Andheri, Mumbai');
+  });
+  it('skips single names, empty parts and missing addresses', () => {
+    expect(geocodeQuery('Samana ')).toBe('');
+    expect(geocodeQuery('Samana, ')).toBe('');
+    expect(geocodeQuery('GPS: 19.1, 72.8')).toBe('');
+    expect(geocodeQuery(null)).toBe('');
+  });
+});
+
+describe('geocodeFallbacks', () => {
+  it('drops the most specific part each time, keeping two parts', () => {
+    expect(geocodeFallbacks('Tanji Nagar, Kurar Village, Malad East Mumbai, Maharashtra')).toEqual([
+      'Tanji Nagar, Kurar Village, Malad East Mumbai, Maharashtra',
+      'Kurar Village, Malad East Mumbai, Maharashtra',
+      'Malad East Mumbai, Maharashtra'
+    ]);
+  });
+  it('respects the limit and cleans up spacing and empty parts', () => {
+    expect(geocodeFallbacks('A,  B , ,C, D', 2)).toEqual(['A, B, C, D', 'B, C, D']);
+  });
+  it('gives one try for two parts and none for one', () => {
+    expect(geocodeFallbacks('Andheri, Mumbai')).toEqual(['Andheri, Mumbai']);
+    expect(geocodeFallbacks('Samana')).toEqual([]);
+    expect(geocodeFallbacks('')).toEqual([]);
+  });
+});
+
+describe('stateOf', () => {
+  it('finds the state in an address', () => {
+    expect(stateOf('Goregaon, Mumbai, Maharashtra 400063, India')).toBe('Maharashtra');
+    expect(stateOf('Virbhadra, Malviya Nagar, Rishikesh, Uttarakhand, India')).toBe('Uttarakhand');
+    expect(stateOf({ lat: 1, lng: 2, name: 'Panjim, Goa' })).toBe('Goa');
+  });
+  it('prefers the full name of two-word states', () => {
+    expect(stateOf('Hazratganj, Lucknow, Uttar Pradesh')).toBe('Uttar Pradesh');
+    expect(stateOf('Indore, Madhya Pradesh')).toBe('Madhya Pradesh');
+  });
+  it('does not match a state name inside another word', () => {
+    expect(stateOf('Goan Street, Somewhere')).toBeNull();
+  });
+  it('returns null when no state is named', () => {
+    expect(stateOf('Samana ')).toBeNull();
+    expect(stateOf('GPS: 19.1, 72.8')).toBeNull();
+    expect(stateOf(null)).toBeNull();
+  });
+});
+
+describe('rankStates', () => {
+  it('adds up hits per state and sorts by hits', () => {
+    const list = [
+      report({ id: '1', location: 'Goregaon, Mumbai, Maharashtra', votes: 79 }),
+      report({ id: '2', location: 'Tanji Nagar, Malad East Mumbai, Maharashtra', votes: 39 }),
+      report({ id: '3', location: 'Dwarahat, Uttarakhand 263653', votes: 12 }),
+      report({ id: '4', location: 'Virbhadra, Rishikesh, Uttarakhand', votes: 46 }),
+      report({ id: '5', location: 'Samana ', votes: 500 })
+    ];
+    expect(rankStates(list)).toEqual([
+      { state: 'Maharashtra', potholes: 2, hits: 118 },
+      { state: 'Uttarakhand', potholes: 2, hits: 58 }
+    ]);
+  });
+  it('breaks ties by number of potholes', () => {
+    const list = [
+      report({ id: '1', location: 'A, Goa', votes: 10 }),
+      report({ id: '2', location: 'B, Kerala', votes: 5 }),
+      report({ id: '3', location: 'C, Kerala', votes: 5 })
+    ];
+    expect(rankStates(list).map(r => r.state)).toEqual(['Kerala', 'Goa']);
+  });
+  it('is empty with no reports', () => {
+    expect(rankStates([])).toEqual([]);
+  });
+});
+
+describe('loadVotedIds', () => {
+  it('merges saved ids with potholes voted under the old count system', () => {
+    const ids = loadVotedIds('[116, "115"]', '{"113": 3, "114": 0}');
+    expect([...ids].sort()).toEqual(['113', '115', '116']);
+  });
+  it('survives missing or broken saved data', () => {
+    expect(loadVotedIds(null, null).size).toBe(0);
+    expect(loadVotedIds('{oops', 'nope').size).toBe(0);
+    expect(loadVotedIds('{"not":"a list"}', '[1,2]').size).toBe(0);
+  });
+});
+
+describe('shareUrl', () => {
+  it('links to the pothole and escapes the id', () => {
+    expect(shareUrl('https://site.test', '113')).toBe('https://site.test/?pothole=113');
+    expect(shareUrl('https://site.test', 'a&b')).toBe('https://site.test/?pothole=a%26b');
+  });
+});
+
+describe('authority messages', () => {
+  const link = 'https://site.test/?pothole=113';
+
+  it('writes a subject and body with the place, severity, hits, age and link', () => {
+    const { subject, body } = authorityEmail(report(), link, NOW);
+    expect(subject).toBe('Pothole at Goregaon: 79 people have reported hitting it');
+    expect(body).toContain('There is a pothole at Goregaon, Mumbai, Maharashtra 400063, India.');
+    expect(body).toContain('moderate (2 of 8)');
+    expect(body).toContain('It was reported 280 days ago.');
+    expect(body).toContain(link);
+    expect(body).not.toMatch(/—/);
+  });
+
+  it('uses singular wording and skips a bad date', () => {
+    const { subject, body } = authorityEmail(report({ votes: 1, created_at: 'bad' }), link, NOW);
+    expect(subject).toContain('1 person has reported hitting it');
+    expect(body).not.toContain('It was reported');
+  });
+
+  it('falls back to the short name when there is no address', () => {
+    const { body } = authorityEmail(report({ location: 'GPS: 19.1, 72.8' }), link, NOW);
+    expect(body).toContain('There is a pothole at Somewhere on Earth.');
+  });
+
+  it('builds a mailto link that decodes back to the same message', () => {
+    const href = authorityMailto(report(), link, NOW);
+    const params = new URLSearchParams(href.replace('mailto:?', ''));
+    expect(href.startsWith('mailto:?subject=')).toBe(true);
+    expect(params.get('subject')).toBe(authorityEmail(report(), link, NOW).subject);
+    expect(params.get('body')).toBe(authorityEmail(report(), link, NOW).body);
+  });
+
+  it('builds a post link with the text and the pothole link', () => {
+    const url = new URL(authorityPostUrl(report(), link));
+    expect(url.origin).toBe('https://x.com');
+    expect(url.searchParams.get('text')).toBe('79 people have hit this pothole at Goregaon. Still waiting for a fix. #potholes');
+    expect(url.searchParams.get('url')).toBe(link);
+  });
+});
+
+describe('formatDate', () => {
+  it('uses relative times for recent reports', () => {
+    expect(formatDate(new Date(NOW.getTime() - 30000).toISOString(), NOW)).toBe('Just now');
+    expect(formatDate(new Date(NOW.getTime() - 5 * 60000).toISOString(), NOW)).toBe('5m ago');
+    expect(formatDate(new Date(NOW.getTime() - 3 * 3600000).toISOString(), NOW)).toBe('3h ago');
+    expect(formatDate(daysAgo(1), NOW)).toBe('Yesterday');
+    expect(formatDate(daysAgo(4), NOW)).toBe('4d ago');
+  });
+  it('adds the year only for other years', () => {
+    expect(formatDate('2026-02-23T12:00:00Z', NOW)).toBe('Feb 23');
+    expect(formatDate('2025-02-23T12:00:00Z', NOW)).toBe('Feb 23, 2025');
+  });
+  it('says Unknown for a missing or invalid date', () => {
+    expect(formatDate('', NOW)).toBe('Unknown');
+    expect(formatDate('not a date', NOW)).toBe('Unknown');
+  });
+});

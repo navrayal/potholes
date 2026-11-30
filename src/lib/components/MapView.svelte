@@ -1,17 +1,21 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { getSizeFromSeverity, getDisplayLocation, type Report } from '$lib/stores';
+  import { getSizeFromSeverity, getDisplayLocation, geocodeQuery, geocodeFallbacks, coordsOf, type Report } from '$lib/stores';
 
   export let reports: Report[];
 
   let mapContainer: HTMLDivElement;
   let L: any;
   let map: any;
-  let centered = false;
+  let destroyed = false;
+  let userMoved = false;
   let pinCount: number | null = null;
+  let geocoding = false;
   const markers = new Map<string, any>();
 
-  const isValidLoc = (loc: any) => loc && typeof loc.lat === 'number' && typeof loc.lng === 'number';
+  // Addresses already looked up on OpenStreetMap; null means no match was found
+  const GEOCODE_KEY = 'geocode_cache_v2';
+  let geocoded: Record<string, { lat: number; lng: number } | null> = {};
 
   const getOffset = (id: string) => {
     let hash = 0;
@@ -23,36 +27,48 @@
     ];
   };
 
+  // Stored coordinates first, then a looked-up address (marked approximate)
+  function pinFor(r: Report): { lat: number; lng: number; approx: boolean } | null {
+    const exact = coordsOf(r.location);
+    if (exact) return { ...exact, approx: false };
+    const query = geocodeQuery(r.location);
+    const found = query ? geocoded[query] : null;
+    return found ? { ...found, approx: true } : null;
+  }
+
   // Built with textContent because location names are user input
-  function popupContent(r: Report) {
+  function popupContent(r: Report, approx: boolean) {
     const box = document.createElement('div');
     const name = document.createElement('strong');
     name.textContent = getDisplayLocation(r.location);
     const details = document.createElement('div');
-    details.textContent = `${getSizeFromSeverity(r.severity).label} • ${r.votes} votes`;
+    details.textContent = `${getSizeFromSeverity(r.severity).label} • ${r.votes} ${r.votes === 1 ? 'hit' : 'hits'}`;
     box.append(name, details);
+    if (approx) {
+      const note = document.createElement('div');
+      note.style.opacity = '0.7';
+      note.textContent = 'Approximate spot, placed from the address';
+      box.append(note);
+    }
     return box;
   }
 
   function updateMarkers(list: Report[]) {
     const seen = new Set<string>();
+    let added = false;
     for (const r of list) {
-      const loc = r.location;
-      if (typeof loc !== 'object' || !isValidLoc(loc)) continue;
+      const pin = pinFor(r);
+      if (!pin) continue;
       const id = String(r.id);
       seen.add(id);
       let marker = markers.get(id);
       if (marker) {
-        marker.setPopupContent(popupContent(r));
+        marker.setPopupContent(popupContent(r, pin.approx));
       } else {
         const [offLat, offLng] = getOffset(r.id);
-        marker = L.marker([loc.lat + offLat, loc.lng + offLng]).addTo(map).bindPopup(popupContent(r));
+        marker = L.marker([pin.lat + offLat, pin.lng + offLng]).addTo(map).bindPopup(popupContent(r, pin.approx));
         markers.set(id, marker);
-      }
-      // Center once, so later updates don't move the map away from the user
-      if (!centered) {
-        map.setView([loc.lat, loc.lng], 13);
-        centered = true;
+        added = true;
       }
     }
     for (const [id, marker] of markers) {
@@ -62,13 +78,55 @@
       }
     }
     pinCount = markers.size;
+    // Show every pin until the person moves the map themselves
+    if (added && !userMoved && markers.size > 0) {
+      map.fitBounds(L.featureGroup([...markers.values()]).getBounds(), { padding: [48, 48], maxZoom: 13 });
+    }
   }
 
-  $: if (map) updateMarkers(reports);
+  // Look up addresses that have no coordinates, one per second as OpenStreetMap's rules ask
+  async function geocodeMissing(list: Report[]) {
+    if (geocoding) return;
+    const todo = [...new Set(
+      list.filter(r => !coordsOf(r.location)).map(r => geocodeQuery(r.location)).filter(q => q && !(q in geocoded))
+    )].slice(0, 20);
+    if (todo.length === 0) return;
+    geocoding = true;
+    let offline = false;
+    for (const query of todo) {
+      let found: { lat: number; lng: number } | null = null;
+      // Try the full address, then shorter, less specific versions of it
+      for (const attempt of geocodeFallbacks(query)) {
+        if (destroyed) return;
+        try {
+          const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(attempt)}`);
+          if (!res.ok) throw new Error(String(res.status));
+          const [hit] = await res.json();
+          if (hit) found = { lat: Number(hit.lat), lng: Number(hit.lon) };
+        } catch {
+          offline = true; // Offline or blocked: try again next time the map opens
+        }
+        await new Promise(r => setTimeout(r, 1100));
+        if (found || offline) break;
+      }
+      if (offline) break;
+      geocoded = { ...geocoded, [query]: found };
+      localStorage.setItem(GEOCODE_KEY, JSON.stringify(geocoded));
+      if (map) updateMarkers(reports);
+    }
+    geocoding = false;
+  }
+
+  $: if (map) {
+    updateMarkers(reports);
+    geocodeMissing(reports);
+  }
 
   onMount(() => {
-    let destroyed = false;
     let resizeObserver: ResizeObserver | null = null;
+    try {
+      geocoded = JSON.parse(localStorage.getItem(GEOCODE_KEY) || '{}');
+    } catch {}
 
     (async () => {
       const leaflet = (await import('leaflet')).default;
@@ -84,6 +142,7 @@
       });
 
       map = L.map(mapContainer).setView([20.5937, 78.9629], 5);
+      map.on('dragstart', () => (userMoved = true));
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors'
       }).addTo(map);
@@ -102,9 +161,9 @@
 <!-- isolate keeps Leaflet's high z-index values below the header and pop-up windows -->
 <div class="relative isolate h-full w-full overflow-hidden rounded-xl border border-ink/10">
   <div bind:this={mapContainer} class="h-full w-full" role="region" aria-label="Map of reported potholes"></div>
-  {#if pinCount === 0}
-    <p class="pointer-events-none absolute inset-x-3 bottom-8 z-[500] rounded-lg border px-3 py-2 text-center text-sm border-ink/15 bg-card text-ink" role="status">
-      None of these reports have a map location yet.
+  {#if geocoding || pinCount === 0}
+    <p class="pointer-events-none absolute inset-x-3 bottom-8 z-[500] mx-auto max-w-sm rounded-full bg-card/95 px-4 py-2 text-center text-sm text-ink shadow-sm ring-1 ring-ink/10" role="status">
+      {geocoding ? 'Placing potholes on the map…' : 'None of these reports have a map location yet.'}
     </p>
   {/if}
 </div>

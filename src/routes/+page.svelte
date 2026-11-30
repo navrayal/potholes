@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount } from 'svelte';
   import { browser } from '$app/environment';
   import { Camera, LayoutGrid, Map as MapIcon, ArrowRight } from 'lucide-svelte';
   import ModeToggle from '$lib/components/ModeToggle.svelte';
@@ -12,8 +12,24 @@
   import Logo from '$lib/components/Logo.svelte';
 
   import { 
-    SUPABASE_URL, SUPABASE_ANON_KEY, getDisplayLocation, imageAt, type Report
+    SUPABASE_URL, SUPABASE_ANON_KEY, getDisplayLocation, getSizeFromSeverity, formatHits, imageAt, shareUrl, loadVotedIds, rankStates, type Report
   } from '$lib/stores';
+  import type { PageData } from './$types';
+
+  // origin, plus the pothole a shared link points at (looked up in +page.ts)
+  export let data: PageData;
+
+  // Link preview text and image: the shared pothole's own, or the site's
+  $: shared = data.shared;
+  $: pageTitle = shared
+    ? `Pothole at ${getDisplayLocation(shared.location)} | MarkMyPothole`
+    : 'MarkMyPothole - Every pothole deserves its moment of fame';
+  $: pageDescription = shared
+    ? `${getSizeFromSeverity(shared.severity).note} ${formatHits(shared.votes)}.`
+    : 'Photograph the potholes you keep hitting, rate how deep they go, and see how many of your neighbours hit them too.';
+  // JPEG, since some apps don't show WebP or AVIF previews
+  $: pageImage = shared ? imageAt(shared.image_url, 1200, 630).replace('f_auto', 'f_jpg') : `${data.origin}/og.png`;
+  $: pageUrl = shared ? shareUrl(data.origin, shared.id) : `${data.origin}/`;
   
   // Persisted preferences
   let localSoundEnabled = true;
@@ -98,6 +114,10 @@
     { x: '44%', r: '7deg', z: 10 }
   ];
 
+  // States ranked by hits, for the leaderboard
+  $: states = rankStates(localReports).slice(0, 5);
+  $: topStateHits = Math.max(1, states[0]?.hits ?? 0);
+
   // Only the latest 100 are loaded, so past that the real total is unknown
   $: exhibitCount = localReports.length >= 100 ? '100+' : String(localReports.length);
   
@@ -176,17 +196,12 @@
     // Load preferences from localStorage
     if (browser) {
       const savedSound = localStorage.getItem('soundEnabled');
-      const savedVotes = localStorage.getItem('votedIds');
       const savedSort = localStorage.getItem('sortBy') as SortOption;
       
       isDark = document.documentElement.classList.contains('dark');
       if (savedSound !== null) localSoundEnabled = savedSound === 'true';
       if (sortOptions.some(o => o.value === savedSort)) sortBy = savedSort;
-      if (savedVotes) {
-        try {
-          votedIds = new Set(JSON.parse(savedVotes));
-        } catch {}
-      }
+      votedIds = loadVotedIds(localStorage.getItem('votedIds'), localStorage.getItem('voteCounts'));
     }
     
     // Load cached reports first for instant display
@@ -214,15 +229,17 @@
     }
     
     async function handleDeepLink(sharedId: string) {
-      console.log('[Deep Link] Looking for pothole ID:', sharedId);
-      
-      // Try to find in current reports (cached)
-      let found = localReports.find(r => String(r.id) === String(sharedId));
-      
+      // Use the copy the server already fetched, then the cached list, then ask the API
+      let found = data.shared && String(data.shared.id) === String(sharedId)
+        ? data.shared
+        : localReports.find(r => String(r.id) === String(sharedId));
+      if (found && !localReports.some(r => String(r.id) === String(found?.id))) {
+        localReports = [found, ...localReports];
+      }
+
       if (!found) {
-        console.log('[Deep Link] Not found in cache, fetching from API...');
         try {
-          const res = await fetch(`${SUPABASE_URL}/rest/v1/potholes?id=eq.${sharedId}&select=id,location,votes,image_url,created_at,severity`, {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/potholes?id=eq.${encodeURIComponent(sharedId)}&select=id,location,votes,image_url,created_at,severity`, {
             headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` }
           });
           if (res.ok) {
@@ -245,11 +262,9 @@
       }
 
       if (found) {
-        console.log('[Deep Link] Success! Opening modal.');
         localSelectedPothole = found;
         window.history.replaceState({}, '', window.location.pathname);
       } else {
-        console.log('[Deep Link] Pothole not found.');
         showToast('Shared pothole not found', 'error');
         window.history.replaceState({}, '', window.location.pathname);
       }
@@ -354,54 +369,51 @@
   }
 
   
-  async function handleVote(id: string) {
-    // Get current vote count for this pothole (max 100 per user)
-    let voteCounts: Record<string, number> = {};
-    if (browser) {
-      try {
-        voteCounts = JSON.parse(localStorage.getItem('voteCounts') || '{}');
-      } catch {}
+  function saveVotedIds() {
+    if (browser) localStorage.setItem('votedIds', JSON.stringify([...votedIds]));
+  }
+
+  // Add (or with -1, take back) a vote on the page before the server confirms it
+  function bumpVotes(id: string, by: number) {
+    localReports = localReports.map(r => (r.id === id ? { ...r, votes: r.votes + by } : r));
+    if (localSelectedPothole && localSelectedPothole.id === id) {
+      localSelectedPothole = { ...localSelectedPothole, votes: localSelectedPothole.votes + by };
     }
-    
-    const currentCount = voteCounts[id] || 0;
-    if (currentCount >= 100) {
-      showToast('You have reached 100 votes for this pothole!', 'info');
+  }
+
+  // One vote per pothole per browser
+  async function handleVote(id: string) {
+    const key = String(id);
+    if (votedIds.has(key)) {
+      showToast("You've already hit this one. Once is enough.", 'info');
       return;
     }
-    
-    // Increment vote count
-    voteCounts[id] = currentCount + 1;
-    if (browser) {
-      localStorage.setItem('voteCounts', JSON.stringify(voteCounts));
-    }
-    
-    // Optimistic update
-    localReports = localReports.map(r => 
-      r.id === id ? { ...r, votes: r.votes + 1 } : r
-    );
 
-    if (localSelectedPothole && localSelectedPothole.id === id) {
-      localSelectedPothole = { ...localSelectedPothole, votes: localSelectedPothole.votes + 1 };
-    }
-    
-    if (SUPABASE_URL && SUPABASE_ANON_KEY) {
-      // Use Edge Function for secure voting
-      try {
-        const res = await fetch(`${SUPABASE_URL}/functions/v1/vote-pothole`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ id })
-        });
-        
-        if (!res.ok) {
-          showToast('Vote failed to sync.', 'error');
-        }
-      } catch (err) {
-        showToast('Network error while voting.', 'error');
-      }
+    votedIds = new Set(votedIds).add(key);
+    saveVotedIds();
+    bumpVotes(id, 1);
+
+    if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return;
+    let ok = false;
+    try {
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/vote-pothole`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ id })
+      });
+      ok = res.ok;
+    } catch {}
+
+    // The vote did not count, so undo it and let the person try again
+    if (!ok) {
+      votedIds.delete(key);
+      votedIds = new Set(votedIds);
+      saveVotedIds();
+      bumpVotes(id, -1);
+      showToast("Your vote didn't go through. Try again.", 'error');
     }
   }
   
@@ -416,7 +428,15 @@
 <svelte:window on:keydown={handleKeydown} />
 
 <svelte:head>
-  <title>MarkMyPothole - Every pothole deserves its moment of fame</title>
+  <title>{pageTitle}</title>
+  <meta name="description" content={pageDescription} />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="MarkMyPothole" />
+  <meta property="og:title" content={pageTitle} />
+  <meta property="og:description" content={pageDescription} />
+  <meta property="og:image" content={pageImage} />
+  <meta property="og:url" content={pageUrl} />
+  <meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
 <div class="flex min-h-screen flex-col bg-gallery text-ink">
@@ -540,6 +560,37 @@
       </section>
     {/if}
 
+    <!-- State leaderboard -->
+    {#if states.length >= 2}
+      <section class="mx-auto mt-5 w-full max-w-6xl px-5 sm:px-8" aria-labelledby="states-heading">
+        <div class="grid gap-8 rounded-[28px] bg-card p-6 ring-1 ring-ink/5 sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:gap-14">
+          <div>
+            <h2 id="states-heading" class="font-display text-4xl font-bold tracking-[-0.03em] sm:text-5xl">Bumpiest states</h2>
+            <p class="mt-3 max-w-xs text-ink-2">Ranked by how many times people have hit their potholes</p>
+          </div>
+          <ol class="space-y-6 self-center">
+            {#each states as row, i (row.state)}
+              <li>
+                <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <span class="flex items-baseline gap-3">
+                    <span class="w-5 text-sm font-semibold tabular-nums text-ink-3">{i + 1}</span>
+                    <span class="font-display text-xl font-semibold tracking-[-0.015em]">{row.state}</span>
+                  </span>
+                  <span class="pl-8 text-sm tabular-nums text-ink-2 sm:pl-0">
+                    <span class="font-semibold text-ink">{row.hits.toLocaleString('en-IN')}</span> {row.hits === 1 ? 'hit' : 'hits'}
+                    · {row.potholes} {row.potholes === 1 ? 'pothole' : 'potholes'}
+                  </span>
+                </div>
+                <div class="ml-8 mt-2.5 h-2 overflow-hidden rounded-full bg-ink/5" aria-hidden="true">
+                  <div class="h-full rounded-full bg-sign" style="width: {Math.max(4, (row.hits / topStateHits) * 100)}%"></div>
+                </div>
+              </li>
+            {/each}
+          </ol>
+        </div>
+      </section>
+    {/if}
+
     <!-- All potholes -->
     <section id="collection" class="scroll-mt-16" aria-labelledby="collection-heading">
       <div class="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 sm:py-24">
@@ -617,6 +668,7 @@
                 <ReportCard
                   data={p}
                   onVote={() => handleVote(p.id)}
+                  voted={votedIds.has(String(p.id))}
                   onSelect={(d: Report) => localSelectedPothole = d}
                   soundEnabled={localSoundEnabled}
                 />
@@ -675,6 +727,7 @@
       data={localSelectedPothole}
       onClose={() => localSelectedPothole = null}
       onVote={() => localSelectedPothole && handleVote(localSelectedPothole.id)}
+      voted={votedIds.has(String(localSelectedPothole.id))}
       soundEnabled={localSoundEnabled}
     />
   {/if}

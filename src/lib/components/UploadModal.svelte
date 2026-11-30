@@ -17,15 +17,18 @@
   let gpsCoords: { lat: number; lng: number } | null = null;
   let uploading = false;
   let aiStatus = '';
+  // Progress and errors while sending, shown under the send button
+  let sendStatus = '';
   let model: any = null;
   let isPothole = false;
   let scanning = false;
   let isLocating = false;
+  let locationError = '';
   let uploadSuccess = false;
 
   $: selectedSize = severity ? getSizeFromSeverity(severity) : null;
   $: rejected = aiStatus.startsWith('No pothole');
-  $: statusIsError = rejected || /^(Couldn't|The photo check|Upload failed)/.test(aiStatus);
+  $: statusIsError = rejected || /^(Couldn't|The photo check)/.test(aiStatus);
 
   // What the person still has to fill in before sending
   $: missing = [
@@ -67,11 +70,12 @@
   
   async function detectLocation() {
     if (!navigator.geolocation) {
-      alert("Geolocation is not supported by your browser");
+      locationError = "This browser can't share your location. Type the street or area instead.";
       return;
     }
     
     isLocating = true;
+    locationError = '';
     navigator.geolocation.getCurrentPosition(async (position) => {
       const { latitude: lat, longitude: lng } = position.coords;
       
@@ -90,7 +94,7 @@
         playPopSound(true);
       }
     }, () => {
-      alert("Unable to retrieve your location. Check your browser permissions.");
+      locationError = "Couldn't get your location. Allow location access, or type the street or area.";
       isLocating = false;
     }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
   }
@@ -151,8 +155,6 @@
     aiStatus = 'Checking the photo for a pothole…';
     
     try {
-      await new Promise(r => setTimeout(r, 2000));
-
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.src = preview;
@@ -178,10 +180,8 @@
         file = null;
         preview = null;
       } else {
-        aiStatus = 'Pothole found.';
-        isPothole = true;
-        await new Promise(r => setTimeout(r, 1000));
         aiStatus = '';
+        isPothole = true;
       }
     } catch (err) {
       console.error("Detection Error:", err);
@@ -194,11 +194,11 @@
   async function handleUpload() {
     if (!file || !location || !isPothole || !severity) return;
     uploading = true;
-    aiStatus = 'Preparing the photo…';
+    sendStatus = 'Preparing the photo…';
     
     try {
       const compressedBlob = await compressImage(file);
-      aiStatus = 'Starting the upload…';
+      sendStatus = 'Starting the upload…';
 
       // 1. Get Secure Signature from Backend
       const signRes = await fetch(`${SUPABASE_URL}/functions/v1/sign-cloudinary-upload`, {
@@ -216,7 +216,7 @@
 
       const { signature, timestamp, folder, apiKey } = await signRes.json();
 
-      aiStatus = 'Uploading the photo…';
+      sendStatus = 'Uploading the photo…';
       
       const formData = new FormData();
       formData.append('file', compressedBlob);
@@ -238,7 +238,7 @@
       const cloudinaryData = await cloudinaryResponse.json();
       const imageUrl = cloudinaryData.secure_url;
 
-      aiStatus = 'Saving your report…';
+      sendStatus = 'Saving your report…';
 
       const locObj = gpsCoords ? { lat: gpsCoords.lat, lng: gpsCoords.lng, name: location } : location;
 
@@ -299,9 +299,8 @@
       }, 1500);
     } catch (err: any) {
       console.error('Upload failed:', err);
-      aiStatus = 'Upload failed. Try again.';
+      sendStatus = `Upload failed: ${err?.message || 'unknown error'}. Try again.`;
       uploading = false;
-      alert(`Upload Error: ${err.message}`);
     }
   }
 </script>
@@ -434,6 +433,9 @@
               {/if}
             </button>
           </div>
+          {#if locationError}
+            <p class="mt-2.5 text-sm font-medium text-red-600 dark:text-red-400" role="alert">{locationError}</p>
+          {/if}
         </section>
 
         <!-- 3. Severity -->
@@ -480,6 +482,7 @@
               Send report
             {/if}
           </button>
+          <p class="mt-3 text-center text-sm font-medium empty:hidden {sendStatus.startsWith('Upload failed') ? 'text-red-600 dark:text-red-400' : 'text-ink-2'}" role="status">{sendStatus}</p>
           {#if missing.length > 0 && !uploading}
             <p class="mt-3 text-center text-sm text-ink-3">Still needed: {missing.join(', ')}</p>
           {/if}
