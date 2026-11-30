@@ -3,18 +3,29 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-		<meta name="description" content="MarkMyReport - Community-powered pothole reporting platform. Report road damage, vote for repairs, and help improve your streets." />
+		<meta name="description" content="The Pothole Museum: a community collection of the potholes in your city. Snap one, add its location and put it on display." />
 		<meta name="keywords" content="pothole, road damage, report, community, voting, street repair" />
 		<meta name="author" content="d.veloper" />
-		<meta name="theme-color" content="#0a1628" />
+		<meta name="theme-color" content="#faf7f2" />
+		<!-- Apply the saved or system theme before first paint, so there is no flash -->
+		<script>
+			try {
+				var saved = localStorage.getItem('theme');
+				var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+				if (dark) {
+					document.documentElement.classList.add('dark');
+					document.querySelector('meta[name="theme-color"]').setAttribute('content', '#12100e');
+				}
+			} catch (e) {}
+		</script>
 		
 		<!-- Open Graph / Social Media -->
 		<meta property="og:type" content="website" />
-		<meta property="og:title" content="MarkMyReport - Report Potholes" />
-		<meta property="og:description" content="Community-powered pothole reporting. Make your voice heard!" />
+		<meta property="og:title" content="MarkMyPothole - The Pothole Museum" />
+		<meta property="og:description" content="Your city's finest potholes, finally on display." />
 		
 		<link rel="icon" type="image/svg+xml" href="/assets/hole-emoji-smiley-svgrepo-com.svg" />
-		<title>MarkMyPothole - Community Pothole Reporter</title>
+		<title>MarkMyPothole - The Pothole Museum</title>
 		
 		<!-- Preload fonts for faster LCP -->
 		<!-- <link rel="preconnect" href="https://fonts.googleapis.com" />

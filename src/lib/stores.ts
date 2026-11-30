@@ -27,26 +27,46 @@ export const top3 = derived(reports, ($reports) =>
 );
 
 // Severity configuration
+// note: the curator's description shown on each exhibit label
 export const SIZES = [
-  { level: 1, label: 'Mild', title: 'Coffee Spiller', color: 'bg-cyan-400', textColor: 'text-cyan-400', icon: 'Coffee' },
-  { level: 2, label: 'Moderate', title: 'Ankle Breaker', color: 'bg-sky-500', textColor: 'text-sky-500', icon: 'Activity' },
-  { level: 3, label: 'Serious', title: 'Spine Adjuster', color: 'bg-blue-500', textColor: 'text-blue-500', icon: 'Zap' },
-  { level: 4, label: 'Severe', title: 'Rim Reaper', color: 'bg-indigo-500', textColor: 'text-indigo-500', icon: 'Cog' },
-  { level: 5, label: 'Critical', title: 'Suspension Assassin', color: 'bg-violet-500', textColor: 'text-violet-500', icon: 'Skull' },
-  { level: 6, label: 'Extreme', title: 'Swimming Pool', color: 'bg-fuchsia-500', textColor: 'text-fuchsia-500', icon: 'Waves' },
-  { level: 7, label: 'Catastrophic', title: 'Pedestrian Abyss', color: 'bg-rose-500', textColor: 'text-rose-500', icon: 'AlertTriangle' },
-  { level: 8, label: 'Apocalyptic', title: 'Black Hole', color: 'bg-red-600', textColor: 'text-red-600', icon: 'Circle' }
+  { level: 1, label: 'Mild', color: 'bg-emerald-500', note: 'An early, modest work. Rattles teeth, spares tyres.' },
+  { level: 2, label: 'Moderate', color: 'bg-emerald-500', note: 'A favourite among commuters and their spines.' },
+  { level: 3, label: 'Serious', color: 'bg-amber-500', note: 'Best experienced at speed, and only once.' },
+  { level: 4, label: 'Severe', color: 'bg-amber-500', note: 'Has ended the careers of several hubcaps.' },
+  { level: 5, label: 'Critical', color: 'bg-orange-600', note: 'Visitors are advised to approach on foot.' },
+  { level: 6, label: 'Extreme', color: 'bg-orange-600', note: 'Fills up every monsoon. Swimming lessons included.' },
+  { level: 7, label: 'Catastrophic', color: 'bg-red-600', note: 'Large enough to deserve its own PIN code.' },
+  { level: 8, label: 'Apocalyptic', color: 'bg-red-600', note: 'Scientists are still looking for the bottom.' }
 ];
+
+// Whole days since the report, or null for a missing or invalid date
+export function daysOnDisplay(dateStr: string, now: Date = new Date()): number | null {
+  const time = new Date(dateStr).getTime();
+  if (!dateStr || Number.isNaN(time)) return null;
+  return Math.max(0, Math.floor((now.getTime() - time) / 86400000));
+}
+
+export function formatHits(votes: number): string {
+  if (!votes) return 'Nobody has admitted hitting it yet';
+  return votes === 1 ? '1 person hit this' : `${votes.toLocaleString('en-IN')} people hit this`;
+}
+
+// Ask Cloudinary for a cropped, compressed copy; other image hosts are used as they are
+export function imageAt(url: string, width: number, height: number): string {
+  if (!url.includes('res.cloudinary.com')) return url;
+  return url.replace('/upload/', `/upload/w_${width},h_${height},c_fill,f_auto,q_auto/`);
+}
+
+// Short age of a report, e.g. "280 days old"; empty for a bad date
+export function formatAge(dateStr: string, now: Date = new Date()): string {
+  const days = daysOnDisplay(dateStr, now);
+  if (days === null) return '';
+  if (days === 0) return 'New today';
+  return `${days.toLocaleString('en-IN')} ${days === 1 ? 'day' : 'days'} old`;
+}
 
 export function getSizeFromSeverity(sev: number) {
   return SIZES.find(s => s.level === Number(sev)) || SIZES[0];
-}
-
-export function getAuraByRank(rank: number) {
-  if (rank === 1) return { label: 'Pyro Aura', className: 'element-label-fire', frameClass: 'fire-frame' };
-  if (rank === 2) return { label: 'Electro Aura', className: 'element-label-electric', frameClass: 'electric-frame' };
-  if (rank === 3) return { label: 'Hydro Aura', className: 'element-label-water', frameClass: 'water-frame' };
-  return null;
 }
 
 export function getDisplayLocation(loc: string | { lat: number; lng: number; name?: string } | null): string {

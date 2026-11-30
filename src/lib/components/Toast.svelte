@@ -5,13 +5,11 @@
   export let message: string;
   export let type: 'success' | 'error' | 'info' = 'info';
   export let onClose: () => void;
-  export let blueColor = 'text-cyan-400';
-  export let themeColor = 'cyan';
   
   const colors = {
-    success: 'bg-green-500/20 border-green-500/30 text-green-400',
-    error: 'bg-red-500/20 border-red-500/30 text-red-400',
-    info: (themeColor === 'yellow' ? 'bg-yellow-500/20 border-yellow-500/30 text-yellow-400' : 'bg-cyan-500/20 border-cyan-500/30 text-cyan-400')
+    success: 'bg-card/95 border-emerald-500/30 text-emerald-700 dark:text-emerald-400',
+    error: 'bg-card/95 border-red-500/30 text-red-700 dark:text-red-400',
+    info: 'bg-card/95 border-sign/30 text-sign-ink'
   };
   
   // Auto-dismiss after 4 seconds
@@ -27,7 +25,7 @@
     <p class="flex-1 text-sm font-medium">{message}</p>
     <button 
       on:click={onClose}
-      class="p-1 rounded-lg hover:bg-white/10 transition-colors"
+      class="p-1 rounded-lg hover:bg-ink/10 transition-colors"
     >
       <X size={16} />
     </button>

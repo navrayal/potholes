@@ -2,6 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Temporarily disabled custom fonts to test speed/look
 @font-face {
   font-family: 'Outfit';
   src: url('/fonts/Outfit.ttf') format('truetype');
@@ -15,10 +16,47 @@
   font-weight: 300 700;
   font-display: swap;
 }
+*/
+
+/* Theme colours as RGB channels, used by tailwind.config.js */
+:root {
+  --gallery: 250 247 242;
+  --card: 255 255 255;
+  --raised: 241 236 228;
+  --ink: 28 25 23;
+  --ink-2: 87 83 78;
+  --ink-3: 120 113 108;
+  --sign: 255 92 31;
+  --sign-light: 255 122 69;
+  --sign-ink: 194 65 12;
+  --shadow: 28 25 23;
+  color-scheme: light;
+}
+
+/* Dark: warm charcoal, like wet asphalt at night, with a brighter cone orange */
+.dark {
+  --gallery: 18 16 14;
+  --card: 30 27 24;
+  --raised: 42 38 34;
+  --ink: 244 239 232;
+  --ink-2: 196 188 178;
+  --ink-3: 148 140 131;
+  --sign: 255 112 56;
+  --sign-light: 255 143 99;
+  --sign-ink: 255 143 99;
+  --shadow: 0 0 0;
+  color-scheme: dark;
+}
 
 :root {
+  /* System font stack - zero download, instant render */
+  --font-display: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
+  --font-body: 'Inter Variable', system-ui, sans-serif;
+  
+  /* Original fonts (commented out for comparison):
   --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-body: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  */
 }
 
 * {
@@ -45,7 +83,12 @@ h1, h2, h3, h4, h5, h6 {
 html {
   scroll-behavior: smooth;
   /* Ensure background extends behind notch */
-  background-color: #020617;
+  background-color: rgb(var(--gallery));
+}
+
+/* Map tiles have no dark set, so dim and invert them in dark mode */
+.dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9);
 }
 
 ::-webkit-scrollbar {
@@ -87,16 +130,6 @@ html {
   100% { background-position: 300% 50%; }
 }
 
-@keyframes aura-flow {
-  0% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
-.animate-aura-text {
-  background-size: 200% auto;
-  animation: aura-flow 4s linear infinite;
-}
-
 .shimmer-text {
   position: relative;
   display: inline-block;
@@ -116,27 +149,6 @@ html {
     transparent
   );
   animation: shimmer-sweep 2.5s infinite;
-}
-
-/* Scanning Animation */
-@keyframes scan-move {
-  0% { top: -50%; }
-  100% { top: 150%; }
-}
-
-@keyframes scan-line-move {
-  0% { top: 0%; opacity: 0; }
-  10% { opacity: 1; }
-  90% { opacity: 1; }
-  100% { top: 100%; opacity: 0; }
-}
-
-.animate-scan {
-  animation: scan-move 3s linear infinite;
-}
-
-.animate-scan-line {
-  animation: scan-line-move 3s linear infinite;
 }
 
 @keyframes shimmer-sweep {
@@ -288,29 +300,6 @@ html {
 .animate-upvote-burst { 
   animation: upvote-burst 0.6s cubic-bezier(0.165, 0.84, 0.44, 1) forwards; 
 }
-
-/* ELEMENTAL FRAMES */
-@keyframes fire-flicker-outer {
-  0%, 100% { box-shadow: 0 0 10px #f97316, 0 0 20px rgba(249, 115, 22, 0.4); border-color: #f97316; }
-  50% { box-shadow: 0 0 15px #ef4444, 0 0 30px rgba(239, 68, 68, 0.5); border-color: #ef4444; }
-}
-.fire-frame { animation: fire-flicker-outer 0.8s infinite alternate; border-width: 2px !important; position: relative; }
-
-@keyframes water-pulse-outer {
-  0%, 100% { box-shadow: 0 0 10px #7dd3fc, 0 0 20px rgba(125, 211, 252, 0.4); border-color: #7dd3fc; }
-  50% { box-shadow: 0 0 18px #bae6fd, 0 0 35px rgba(186, 230, 253, 0.5); border-color: #e0f2fe; }
-}
-.water-frame { animation: water-pulse-outer 1.5s infinite alternate; border-width: 2px !important; position: relative; }
-
-@keyframes electric-zap-outer {
-  0%, 100% { box-shadow: 0 0 15px #7c3aed, 0 0 30px rgba(124, 58, 237, 0.4); border-color: #818cf8; }
-  50% { box-shadow: 0 0 25px #6366f1, 0 0 50px rgba(99, 102, 241, 0.6); border-color: #a5b4fc; }
-}
-.electric-frame { animation: electric-zap-outer 1.2s infinite ease-in-out; border-width: 2px !important; position: relative; }
-
-.element-label-fire { background: linear-gradient(90deg, #f97316, #ef4444); }
-.element-label-water { background: linear-gradient(90deg, #7dd3fc, #bae6fd); color: #0c4a6e !important; }
-.element-label-electric { background: linear-gradient(90deg, #7c3aed, #6366f1); color: #fff !important; }
 
 .line-clamp-2 {
   display: -webkit-box;

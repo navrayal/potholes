@@ -1,15 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { X, Loader2, Upload, LocateFixed, Camera, Trophy } from 'lucide-svelte';
-  import { SIZES, playPopSound, CLOUDINARY_CLOUD_NAME, SUPABASE_URL, SUPABASE_ANON_KEY, type Report } from '$lib/stores';
+  import { fade } from 'svelte/transition';
+  import { X, Loader2, LocateFixed, Check, Camera, MapPin, Send } from 'lucide-svelte';
+  import DepthMeter from './DepthMeter.svelte';
+  import { SIZES, getSizeFromSeverity, playPopSound, CLOUDINARY_CLOUD_NAME, SUPABASE_URL, SUPABASE_ANON_KEY, type Report } from '$lib/stores';
   
   export let onClose: () => void;
   export let onCreate: (report: Report) => void;
-  export let darkMode: boolean;
-  export let blueColor = 'text-cyan-400';
-  export let blueBgClass = 'bg-cyan-400';
-  export let themeColorRGB = '34, 211, 238';
-  $: themeColor = blueBgClass.split('-')[1] || 'cyan';
+
+  const focusOnOpen = (node: HTMLElement) => node.focus();
   
   let file: File | null = null;
   let preview: string | null = null;
@@ -23,11 +22,22 @@
   let scanning = false;
   let isLocating = false;
   let uploadSuccess = false;
+
+  $: selectedSize = severity ? getSizeFromSeverity(severity) : null;
+  $: rejected = aiStatus.startsWith('No pothole');
+  $: statusIsError = rejected || /^(Couldn't|The photo check|Upload failed)/.test(aiStatus);
+
+  // What the person still has to fill in before sending
+  $: missing = [
+    !isPothole && 'a pothole photo',
+    !location && 'a location',
+    !severity && 'severity'
+  ].filter(Boolean);
   
   async function ensureAIModelLoaded() {
     if (model) return;
     
-    aiStatus = 'LOADING AI MODEL...';
+    aiStatus = 'Loading the photo check…';
     
     const loadScript = (src: string) => new Promise<void>((resolve, reject) => {
       if (document.querySelector(`script[src="${src}"]`)) return resolve();
@@ -40,10 +50,10 @@
 
     try {
       if (!(window as any).tf) {
-        await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js');
+        await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
       }
       if (!(window as any).tmImage) {
-        await loadScript('https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js');
+        await loadScript('https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js');
       }
       
       if ((window as any).tmImage && !model) {
@@ -130,7 +140,7 @@
       }
     } catch (e) {
       console.error("Model load failed", e);
-      aiStatus = 'AI LOAD FAILED';
+      aiStatus = "The photo check didn't load. Reload the page and try again.";
       scanning = false;
       return;
     }
@@ -138,7 +148,7 @@
     if (!model) return;
     
     isPothole = false;
-    aiStatus = 'DETECTING POTHOLES...';
+    aiStatus = 'Checking the photo for a pothole…';
     
     try {
       await new Promise(r => setTimeout(r, 2000));
@@ -161,20 +171,21 @@
       const potholeScore = predictions.find((p: any) => p.className.toLowerCase().includes('pothole'))?.probability || 0;
 
       if (potholeScore < 0.98) {
-        aiStatus = 'NO POTHOLE DETECTED';
+        aiStatus = 'No pothole found. Try another photo.';
         isPothole = false;
         await new Promise(r => setTimeout(r, 2500));
         aiStatus = '';
         file = null;
         preview = null;
       } else {
-        aiStatus = `POTHOLE DETECTED: ${(potholeScore * 100).toFixed(0)}% MATCH`;
+        aiStatus = 'Pothole found.';
         isPothole = true;
         await new Promise(r => setTimeout(r, 1000));
         aiStatus = '';
       }
     } catch (err) {
       console.error("Detection Error:", err);
+      aiStatus = "Couldn't check this photo. Try another one.";
     } finally {
       scanning = false;
     }
@@ -183,11 +194,11 @@
   async function handleUpload() {
     if (!file || !location || !isPothole || !severity) return;
     uploading = true;
-    aiStatus = 'COMPRESSING IMAGE...';
+    aiStatus = 'Preparing the photo…';
     
     try {
       const compressedBlob = await compressImage(file);
-      aiStatus = 'SECURING CHANNEL...';
+      aiStatus = 'Starting the upload…';
 
       // 1. Get Secure Signature from Backend
       const signRes = await fetch(`${SUPABASE_URL}/functions/v1/sign-cloudinary-upload`, {
@@ -205,7 +216,7 @@
 
       const { signature, timestamp, folder, apiKey } = await signRes.json();
 
-      aiStatus = 'UPLOADING TO CLOUDINARY...';
+      aiStatus = 'Uploading the photo…';
       
       const formData = new FormData();
       formData.append('file', compressedBlob);
@@ -227,7 +238,7 @@
       const cloudinaryData = await cloudinaryResponse.json();
       const imageUrl = cloudinaryData.secure_url;
 
-      aiStatus = 'SAVING TO DATABASE...';
+      aiStatus = 'Saving your report…';
 
       const locObj = gpsCoords ? { lat: gpsCoords.lat, lng: gpsCoords.lng, name: location } : location;
 
@@ -275,7 +286,7 @@
         spread: 70,
         origin: { y: 0.6 },
         zIndex: 10001,
-        colors: ['#06b6d4', '#22d3ee', '#ffffff']
+        colors: ['#ff5c1f', '#ff8f63', '#ffd2bd']
       });
 
       setTimeout(() => {
@@ -288,278 +299,207 @@
       }, 1500);
     } catch (err: any) {
       console.error('Upload failed:', err);
-      aiStatus = 'UPLOAD FAILED ❌';
+      aiStatus = 'Upload failed. Try again.';
       uploading = false;
       alert(`Upload Error: ${err.message}`);
     }
   }
 </script>
 
-<div class="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-md {darkMode ? 'bg-black/30' : 'bg-black/5'}">
-  <div class="w-full max-w-2xl rounded-[2.5rem] p-4 md:p-6 transition-all duration-300
-    {darkMode 
-      ? '' 
-      : 'bg-white/20 border border-white/40 shadow-xl ring-1 ring-white/40 backdrop-blur-xl'
-    }"
-    style={darkMode ? `
-      background: 
-        linear-gradient(rgba(0, 0, 0, 0) 80%, rgba(255, 243, 215, 0.04) 100%), 
-        linear-gradient(rgba(255, 243, 215, 0.04) 0%, rgba(0, 0, 0, 0) 20%), 
-        linear-gradient(rgba(255, 242, 212, 0.04), rgba(255, 242, 212, 0.01)),
-        rgba(6, 11, 25, 0.4);
-      border: 1px solid rgba(255, 243, 215, 0.06);
-      box-shadow: 
-        rgba(10, 8, 5, 0.08) 0px 48px 56px 0px, 
-        rgba(10, 8, 5, 0.12) 0px 24px 32px 0px, 
-        inset 0px 0.5px 0.5px 0px rgba(255, 243, 215, 0.12), 
-        inset 0px -0.5px 0.5px 0px rgba(255, 243, 215, 0.08), 
-        inset 0px 4px 12px -6px rgba(255, 243, 215, 0.04);
-    ` : ""}>
-    
-    <!-- Header -->
-    <div class="flex justify-between items-center mb-4">
-      <div class="flex items-center gap-3">
-        <div class="p-2.5 rounded-2xl
-          {darkMode ? '' : 'bg-white shadow-[0_4px_12px_rgba(0,0,0,0.06)]'}"
-          style={darkMode ? `
-            background: 
-              linear-gradient(rgba(0, 0, 0, 0) 80%, rgba(255, 243, 215, 0.04) 100%), 
-              linear-gradient(rgba(255, 243, 215, 0.04) 0%, rgba(0, 0, 0, 0) 20%), 
-              linear-gradient(rgba(255, 242, 212, 0.06), rgba(255, 242, 212, 0.02));
-            box-shadow: 
-              inset 0px 0.5px 0.5px 0px rgba(255, 243, 215, 0.24), 
-              inset 0px -0.5px 0.5px 0px rgba(255, 243, 215, 0.24);
-          ` : ""}>
-          <Camera size={20} class={darkMode ? blueColor : 'text-cyan-600'} />
-        </div>
-        <h2 class="text-xl font-bold tracking-tight {darkMode ? 'text-white' : 'text-slate-700'}">Mark My Pothole</h2>
+<div class="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" transition:fade={{ duration: 150 }}>
+  <div
+    class="max-h-[94vh] w-full max-w-xl overflow-y-auto rounded-t-[28px] bg-card text-ink shadow-[0_32px_64px_-16px_rgb(0_0_0/0.4)] ring-1 ring-ink/5 sm:rounded-[28px]"
+    style="padding-bottom: env(safe-area-inset-bottom);"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="upload-title"
+  >
+    <!-- Grab handle on phones -->
+    <div class="flex justify-center pt-3 sm:hidden" aria-hidden="true">
+      <span class="h-1 w-10 rounded-full bg-ink/15"></span>
+    </div>
+
+    <div class="flex items-start justify-between gap-4 px-6 pb-2 pt-4 sm:px-8 sm:pt-7">
+      <div>
+        <h2 id="upload-title" class="font-display text-[1.75rem] font-bold leading-tight tracking-[-0.025em]">Report a pothole</h2>
+        <p class="mt-1 text-sm text-ink-2">Three quick steps. It takes under a minute.</p>
       </div>
-      <button 
-        on:click={onClose} 
-        class="group p-2.5 rounded-full transition-all flex-shrink-0 hover:rotate-90 duration-500 text-white backdrop-blur-2xl border border-white/40 shadow-sm"
-        style="
-          background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
-          box-shadow: 
-            inset 0 1px 1px rgba(255,255,255,0.4),
-            inset 0 -1px 1px rgba(0,0,0,0.1);
-        "
+      <button
+        type="button"
+        use:focusOnOpen
+        on:click={onClose}
+        aria-label="Close"
+        class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-raised text-ink-2 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
       >
-        <X size={18} />
+        <X size={18} aria-hidden="true" />
       </button>
     </div>
 
-    <div class="space-y-2">
-      {#if uploadSuccess}
-        <div class="py-16 flex flex-col items-center justify-center text-center space-y-6">
-          <div class="w-24 h-24 rounded-[2rem] border-2 flex items-center justify-center
-            {darkMode ? 'bg-green-500/10 border-green-500/20 text-green-400' : 'bg-green-500/5 border-green-500/10 text-green-600'}">
-            <Trophy size={48} />
-          </div>
-          <div class="space-y-2">
-            <h3 class="text-2xl font-black {darkMode ? 'text-white' : 'text-slate-800'}">Marked Successfully</h3>
-            <p class="text-sm font-medium {darkMode ? 'text-zinc-500' : 'text-slate-400'}">Pothole coordinates logged into global database.</p>
-          </div>
-        </div>
-      {:else}
-        <div class="space-y-2.5">
-          <!-- Upload Area -->
-          <div>
-            <div 
-              on:click={() => !scanning && !uploading && document.getElementById('pothole-file')?.click()}
-              on:keypress={() => {}}
-              role="button"
-              tabindex="0"
-              class="cursor-pointer aspect-[2/1] rounded-[2rem] flex flex-col items-center justify-center relative overflow-hidden transition-all duration-500 group backdrop-blur-md border-2 border-dashed
-                {darkMode 
-                  ? `bg-white/5 border-white/10 ${themeColor === 'yellow' ? 'hover:border-yellow-400/50' : 'hover:border-cyan-400/50'} hover:bg-white/[0.07]` 
-                  : `bg-black/5 border-black/5 ${themeColor === 'yellow' ? 'hover:border-yellow-500/50' : 'hover:border-cyan-500/50'} hover:bg-black/[0.07]`}
-                {scanning || uploading ? 'cursor-wait opacity-80' : ''}"
-            >
-              {#if preview}
-                <div class="relative w-full h-full">
-                  <img src={preview} class="w-full h-full object-cover" alt="Preview" />
-                  {#if scanning}
-                    <div class="absolute inset-0 z-10 overflow-hidden pointer-events-none rounded-[2rem]">
-                      <div class="absolute w-full h-[50%] bg-gradient-to-b from-transparent {themeColor === 'yellow' ? 'via-yellow-500/20' : 'via-cyan-500/20'} to-transparent animate-scan" style="top: -50%;"></div>
-                      <div class="absolute top-[50%] left-0 right-0 h-px {blueBgClass} shadow-[0_0_15px_rgba({themeColorRGB},0.8)] animate-scan-line"></div>
-                    </div>
-                    
-                    <div class="absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-[2px] rounded-[2rem] z-20">
-                      <div class="bg-black/80 backdrop-blur-xl border border-white/10 px-6 py-3 rounded-2xl shadow-2xl">
-                        <div class="flex items-center gap-3">
-                          <Loader2 size={16} class="{blueColor} animate-spin" />
-                          <span class="font-bold text-xs tracking-widest text-white uppercase">{aiStatus}</span>
-                        </div>
-                      </div>
-                    </div>
-                  {/if}
-                </div>
-              {:else}
-                <div class="flex flex-col items-center p-8 text-center space-y-4">
-                  <div class="p-5 rounded-[2rem] transition-all group-hover:scale-110 duration-300 {darkMode ? 'bg-white/5 text-zinc-500' : 'bg-black/5 text-slate-400'}">
-                    <Upload size={32} />
-                  </div>
-                  <div class="space-y-1">
-                    <p class="text-sm font-bold {darkMode ? 'text-zinc-300' : 'text-slate-600'}">Select an Image</p>
-                    <p class="text-[10px] font-medium {darkMode ? 'text-zinc-500' : 'text-slate-400'}">Supported formats: RAW, JPG, PNG (Max 10MB)</p>
-                  </div>
-                </div>
+    {#if uploadSuccess}
+      <div class="flex flex-col items-center px-6 pb-14 pt-10 text-center" role="status">
+        <span class="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+          <Check size={40} strokeWidth={2.5} aria-hidden="true" />
+        </span>
+        <h3 class="mt-5 font-display text-2xl font-bold tracking-[-0.02em]">Report sent</h3>
+        <p class="mt-2 max-w-xs text-ink-2">It's on the board now. Thanks for keeping the roads honest.</p>
+      </div>
+    {:else}
+      <div class="space-y-7 px-6 pb-6 pt-4 sm:px-8 sm:pb-8">
+        <!-- 1. Photo -->
+        <section>
+          <h3 class="mb-3 flex items-center gap-2.5 text-[15px] font-semibold">
+            <span class="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold {isPothole ? 'bg-emerald-500 text-white' : 'bg-ink text-gallery'}">
+              {#if isPothole}<Check size={14} strokeWidth={3} aria-hidden="true" />{:else}1{/if}
+            </span>
+            Add a photo
+          </h3>
+          <label
+            class="group relative flex aspect-[16/10] flex-col sm:aspect-[2/1] items-center justify-center overflow-hidden rounded-2xl focus-within:ring-2 focus-within:ring-sign
+              {preview ? 'bg-black' : 'border-2 border-dashed border-ink/15 bg-raised/60 transition-colors hover:border-sign/60 hover:bg-sign/5'}
+              {scanning || uploading ? 'cursor-wait' : 'cursor-pointer'}"
+          >
+            {#if preview}
+              <img src={preview} class="h-full w-full object-cover {scanning && !isPothole && !rejected ? 'opacity-70' : ''}" alt="Your pothole" />
+              {#if scanning && !isPothole && !rejected}
+                <!-- A scan line sweeps the photo while the model checks it -->
+                <span class="scan-line pointer-events-none absolute inset-x-0 h-16 bg-gradient-to-b from-transparent via-sign/50 to-transparent" aria-hidden="true"></span>
               {/if}
-              <input id="pothole-file" type="file" accept="image/*" class="hidden" on:change={handleFileChange} disabled={scanning || uploading} />
-            </div>
-          </div>
-
-          <!-- Location -->
-          <div class="space-y-1.5 pb-3">
-            <div class="space-y-1.5">
-              <label for="location-input" class="text-[10px] font-bold tracking-[0.2em] uppercase pl-1 {darkMode ? 'text-zinc-500' : 'text-slate-400'}">
-                Geographic Location
-              </label>
-              <div class="relative flex items-center p-1.5 rounded-2xl transition-all duration-300 backdrop-blur-md border
-                {darkMode ? 'bg-white/5 border-white/10' : 'bg-white/40 border-black/5'} focus-within:ring-2 {themeColor === 'yellow' ? 'focus-within:ring-yellow-500/30' : 'focus-within:ring-cyan-500/30'}">
-                <input 
-                  id="location-input"
-                  type="text" 
-                  bind:value={location}
-                  placeholder="Automated GPS or Manual Address"
-                  class="flex-1 bg-transparent p-2.5 font-bold outline-none text-[13px] {darkMode ? 'text-white placeholder-zinc-700' : 'text-slate-700 placeholder-slate-300'}"
-                />
-                <button 
-                  on:click={detectLocation}
-                  disabled={isLocating}
-                  class="flex items-center justify-center gap-1.5 w-28 py-2.5 rounded-full text-[9px] font-black tracking-widest uppercase transition-all
-                    {darkMode ? blueColor : `bg-white/40 border border-white/40 ring-1 ring-white/40 ${blueColor} hover:bg-white/60 shadow-sm backdrop-blur-md`}"
-                  style={darkMode ? `
-                    background: 
-                      linear-gradient(rgba(0, 0, 0, 0) 80%, rgba(255, 243, 215, 0.04) 100%), 
-                      linear-gradient(rgba(255, 243, 215, 0.04) 0%, rgba(0, 0, 0, 0) 20%), 
-                      linear-gradient(rgba(255, 242, 212, 0.06), rgba(255, 242, 212, 0.02));
-                    color: rgb(${themeColorRGB});
-                    border: 1px solid rgba(255, 243, 215, 0.06);
-                    box-shadow: 
-                      rgba(10, 8, 5, 0.12) 0px 4px 12px 0px, 
-                      inset 0px 0.5px 0.5px 0px rgba(255, 243, 215, 0.24), 
-                      inset 0px -0.5px 0.5px 0px rgba(255, 243, 215, 0.24),
-                      inset 0px 2px 6px -3px rgba(255, 243, 215, 0.06);
-                  ` : `color: rgb(${themeColorRGB});`}
-                >
-                  {#if isLocating}
-                    <Loader2 size={12} class="animate-spin {blueColor}" />
-                    <span class="animate-pulse {blueColor}">Locating</span>
-                  {:else}
-                    <LocateFixed size={12} class={blueColor} />
-                    <span class={blueColor}>Locate</span>
-                  {/if}
-                </button>
-              </div>
-            </div>
-
-            <!-- Severity -->
-            <div class="space-y-1.5">
-              <span class="text-[10px] font-bold tracking-[0.2em] uppercase pl-1 {darkMode ? 'text-zinc-500' : 'text-slate-400'}">
-                Threat Evaluation
+              <span class="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2">
+                {#if isPothole}
+                  <span class="flex items-center gap-1.5 rounded-full bg-emerald-500 px-3 py-1.5 text-[13px] font-semibold text-white">
+                    <Check size={14} strokeWidth={3} aria-hidden="true" />
+                    Pothole confirmed
+                  </span>
+                {:else if rejected}
+                  <span class="flex items-center gap-1.5 rounded-full bg-red-600 px-3 py-1.5 text-[13px] font-semibold text-white">
+                    <X size={14} strokeWidth={3} aria-hidden="true" />
+                    Not a pothole
+                  </span>
+                {:else if scanning}
+                  <span class="flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-[13px] font-medium text-white backdrop-blur">
+                    <Loader2 size={14} class="animate-spin" aria-hidden="true" />
+                    Checking for a pothole
+                  </span>
+                {:else}
+                  <span></span>
+                {/if}
+                {#if !scanning && !uploading}
+                  <span class="rounded-full bg-black/70 px-3 py-1.5 text-[13px] font-medium text-white backdrop-blur transition-colors group-hover:bg-black/85">Change photo</span>
+                {/if}
               </span>
-              <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
-                {#each SIZES as s}
-                  <button 
-                    on:click={() => severity = s.level}
-                    class="py-2.5 rounded-full font-black text-[9px] px-2 h-auto min-h-[40px] leading-tight backdrop-blur-md border uppercase tracking-wider
-                      {severity === s.level 
-                        ? 'text-white scale-[1.05] z-10' 
-                        : darkMode 
-                          ? '' 
-                          : 'bg-white/40 border-white/40 ring-white/40 text-slate-500 hover:bg-white/60'
-                      }"
-                    style={darkMode ? `
-                      background: 
-                        linear-gradient(rgba(0, 0, 0, 0) 80%, rgba(255, 243, 215, 0.04) 100%), 
-                        linear-gradient(rgba(255, 243, 215, 0.04) 0%, rgba(0, 0, 0, 0) 20%), 
-                        linear-gradient(${severity === s.level ? 
-                          (s.level === 1 ? `rgba(${themeColorRGB}, 0.3)` : 
-                           s.level === 2 ? 'rgba(14, 165, 233, 0.3)' : 
-                           s.level === 3 ? 'rgba(59, 130, 246, 0.3)' : 
-                           s.level === 4 ? 'rgba(99, 102, 241, 0.3)' : 
-                           s.level === 5 ? 'rgba(139, 92, 246, 0.3)' : 
-                           s.level === 6 ? 'rgba(217, 70, 239, 0.3)' : 
-                           s.level === 7 ? 'rgba(244, 63, 94, 0.3)' : 
-                           'rgba(220, 38, 38, 0.3)') : 
-                          'rgba(255, 242, 212, 0.06)'}, ${severity === s.level ? 
-                          (s.level === 1 ? `rgba(${themeColorRGB}, 0.15)` : 
-                           s.level === 2 ? 'rgba(14, 165, 233, 0.15)' : 
-                           s.level === 3 ? 'rgba(59, 130, 246, 0.15)' : 
-                           s.level === 4 ? 'rgba(99, 102, 241, 0.15)' : 
-                           s.level === 5 ? 'rgba(139, 92, 246, 0.15)' : 
-                           s.level === 6 ? 'rgba(217, 70, 239, 0.15)' : 
-                           s.level === 7 ? 'rgba(244, 63, 94, 0.15)' : 
-                           'rgba(220, 38, 38, 0.15)') : 
-                          'rgba(255, 242, 212, 0.02)'});
-                      color: ${severity === s.level ? '#fff' : 'rgb(161, 161, 170)'};
-                      border: 1px solid ${severity === s.level ? 
-                        (s.level === 1 ? `rgba(${themeColorRGB}, 0.5)` : 
-                         s.level === 2 ? 'rgba(14, 165, 233, 0.5)' : 
-                         s.level === 3 ? 'rgba(59, 130, 246, 0.5)' : 
-                         s.level === 4 ? 'rgba(99, 102, 241, 0.5)' : 
-                         s.level === 5 ? 'rgba(139, 92, 246, 0.5)' : 
-                         s.level === 6 ? 'rgba(217, 70, 239, 0.5)' : 
-                         s.level === 7 ? 'rgba(244, 63, 94, 0.5)' : 
-                         'rgba(220, 38, 38, 0.5)') : 
-                        'rgba(255, 243, 215, 0.06)'};
-                      box-shadow: 
-                        ${severity === s.level ? 
-                          (s.level === 1 ? `rgba(${themeColorRGB}, 0.2)` : 
-                           s.level === 2 ? 'rgba(14, 165, 233, 0.2)' : 
-                           s.level === 3 ? 'rgba(59, 130, 246, 0.2)' : 
-                           s.level === 4 ? 'rgba(99, 102, 241, 0.2)' : 
-                           s.level === 5 ? 'rgba(139, 92, 246, 0.2)' : 
-                           s.level === 6 ? 'rgba(217, 70, 239, 0.2)' : 
-                           s.level === 7 ? 'rgba(244, 63, 94, 0.2)' : 
-                           'rgba(220, 38, 38, 0.2)') + ' 0px 8px 20px -4px,' : 'rgba(10, 8, 5, 0.08) 0px 4px 6px 0px,'}
-                        inset 0px 0.5px 0.5px 0px rgba(255, 243, 215, 0.12), 
-                        inset 0px -0.5px 0.5px 0px rgba(255, 243, 215, 0.12);
-                    ` : ""}
-                  >
-                    <div class="flex flex-col items-center gap-1">
-                      <span>{s.title}</span>
-                    </div>
-                  </button>
-                {/each}
-              </div>
-            </div>
-          </div>
+            {:else}
+              <span class="flex h-14 w-14 items-center justify-center rounded-full bg-sign/15 text-sign-ink transition-transform group-hover:scale-105">
+                <Camera size={24} strokeWidth={1.75} aria-hidden="true" />
+              </span>
+              <span class="mt-3 font-semibold">Tap to add a photo</span>
+              <span class="mt-1 text-sm text-ink-3">We'll check it's really a pothole</span>
+            {/if}
+            <input type="file" accept="image/*" class="sr-only" on:change={handleFileChange} disabled={scanning || uploading} />
+          </label>
+          <!-- Always in the page so screen readers announce changes -->
+          <p class="mt-2.5 text-sm font-medium empty:hidden {statusIsError ? 'text-red-600 dark:text-red-400' : 'text-ink-2'}" role="status">{aiStatus}</p>
+        </section>
 
-          <!-- Submit -->
-          <button 
+        <!-- 2. Location -->
+        <section>
+          <h3 class="mb-3 flex items-center gap-2.5 text-[15px] font-semibold">
+            <span class="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold {location ? 'bg-emerald-500 text-white' : 'bg-ink text-gallery'}">
+              {#if location}<Check size={14} strokeWidth={3} aria-hidden="true" />{:else}2{/if}
+            </span>
+            <label for="location-input">Where is it?</label>
+          </h3>
+          <div class="flex gap-2">
+            <div class="relative min-w-0 flex-1">
+              <MapPin size={18} class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+              <input
+                id="location-input"
+                type="text"
+                bind:value={location}
+                placeholder="Street or area"
+                class="h-12 w-full rounded-xl border-0 bg-raised/60 pl-10 pr-3 text-base text-ink outline-none ring-1 ring-ink/10 transition-shadow placeholder:text-ink-3 focus:bg-card focus:ring-2 focus:ring-sign sm:text-sm"
+              />
+            </div>
+            <button
+              type="button"
+              on:click={detectLocation}
+              disabled={isLocating}
+              class="flex h-12 flex-shrink-0 items-center gap-2 rounded-xl bg-raised px-4 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-gallery disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+            >
+              {#if isLocating}
+                <Loader2 size={16} class="animate-spin" aria-hidden="true" />
+                Finding
+              {:else}
+                <LocateFixed size={16} aria-hidden="true" />
+                Use GPS
+              {/if}
+            </button>
+          </div>
+        </section>
+
+        <!-- 3. Severity -->
+        <section>
+          <h3 id="severity-heading" class="mb-3 flex items-center gap-2.5 text-[15px] font-semibold">
+            <span class="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold {severity ? 'bg-emerald-500 text-white' : 'bg-ink text-gallery'}">
+              {#if severity}<Check size={14} strokeWidth={3} aria-hidden="true" />{:else}3{/if}
+            </span>
+            How deep does it go?
+          </h3>
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-labelledby="severity-heading">
+            {#each SIZES as s}
+              <button
+                type="button"
+                on:click={() => severity = s.level}
+                aria-pressed={severity === s.level}
+                class="flex flex-col items-start gap-2 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign
+                  {severity === s.level
+                    ? 'bg-sign/10 text-ink ring-2 ring-sign'
+                    : 'bg-raised/60 text-ink-2 ring-1 ring-ink/5 hover:bg-raised hover:text-ink'}"
+              >
+                <DepthMeter level={s.level} />
+                {s.label}
+              </button>
+            {/each}
+          </div>
+          {#if selectedSize}
+            <p class="mt-3 text-sm text-ink-2" aria-live="polite">{selectedSize.note}</p>
+          {/if}
+        </section>
+
+        <div class="pt-1">
+          <button
+            type="button"
             on:click={handleUpload}
             disabled={uploading || scanning || !file || !location || !isPothole || !severity}
-            class="w-full py-4 rounded-full font-black text-xs tracking-[0.2em] uppercase transition-all duration-300 disabled:opacity-30 disabled:grayscale mt-6
-              {darkMode 
-                ? '' 
-                : 'bg-white/40 border border-white/40 ring-1 ring-white/40 text-slate-700 hover:bg-white/60 shadow-[0_20px_40px_-10px_rgba(15,23,42,0.1)] backdrop-blur-md'
-              }"
-            style={darkMode ? `
-              background: 
-                linear-gradient(rgba(0, 0, 0, 0) 80%, rgba(255, 243, 215, 0.04) 100%), 
-                linear-gradient(rgba(255, 243, 215, 0.04) 0%, rgba(0, 0, 0, 0) 20%), 
-                linear-gradient(rgba(255, 242, 212, 0.06), rgba(255, 242, 212, 0.02));
-              color: white;
-              border: 1px solid rgba(255, 243, 215, 0.06);
-              box-shadow: 
-                rgba(34, 211, 238, 0.1) 0px 20px 40px -10px, 
-                inset 0px 0.5px 0.5px 0px rgba(255, 243, 215, 0.24), 
-                inset 0px -0.5px 0.5px 0px rgba(255, 243, 215, 0.24);
-            ` : ""}
+            class="flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-ink font-semibold text-gallery transition-colors hover:bg-ink/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed disabled:bg-raised disabled:text-ink-3"
           >
             {#if uploading}
-              <div class="flex items-center justify-center gap-3">
-                <Loader2 size={16} class="animate-spin" />
-                <span>Marking...</span>
-              </div>
+              <Loader2 size={18} class="animate-spin" aria-hidden="true" />
+              Sending
             {:else}
-              Mark It
+              <Send size={17} aria-hidden="true" />
+              Send report
             {/if}
           </button>
+          {#if missing.length > 0 && !uploading}
+            <p class="mt-3 text-center text-sm text-ink-3">Still needed: {missing.join(', ')}</p>
+          {/if}
         </div>
-      {/if}
-    </div>
+      </div>
+    {/if}
   </div>
 </div>
+
+<style>
+  .scan-line {
+    animation: scan 1.6s ease-in-out infinite;
+  }
+
+  @keyframes scan {
+    0% { top: -4rem; }
+    100% { top: 100%; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .scan-line { animation: none; display: none; }
+  }
+</style>

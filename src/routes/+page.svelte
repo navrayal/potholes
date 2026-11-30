@@ -1,47 +1,31 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
   import { browser } from '$app/environment';
-  import { Camera, X, Menu, Award, Map as MapIcon, Sparkles, TrendingUp, Zap } from 'lucide-svelte';
+  import { Camera, LayoutGrid, Map as MapIcon, ArrowRight } from 'lucide-svelte';
   import ModeToggle from '$lib/components/ModeToggle.svelte';
-  import SoundToggle from '$lib/components/SoundToggle.svelte';
   import ReportCard from '$lib/components/ReportCard.svelte';
   import PodiumCard from '$lib/components/PodiumCard.svelte';
   import UploadModal from '$lib/components/UploadModal.svelte';
   import DetailModal from '$lib/components/DetailModal.svelte';
   import MapView from '$lib/components/MapView.svelte';
   import Toast from '$lib/components/Toast.svelte';
-  import LoadingScreen from '$lib/components/LoadingScreen.svelte';
   import Logo from '$lib/components/Logo.svelte';
-  import UpvoteButton from '$lib/components/UpvoteButton.svelte';
-  import PlayStreamIcon from '$lib/components/PlayStreamIcon.svelte';
-  import AngryEmoji from '$lib/components/AngryEmoji.svelte';
 
   import { 
-    SUPABASE_URL, SUPABASE_ANON_KEY, type Report
+    SUPABASE_URL, SUPABASE_ANON_KEY, getDisplayLocation, imageAt, type Report
   } from '$lib/stores';
   
   // Persisted preferences
-  // 0 = light, 1 = dark, 2 = torchlight
-  let localMode = 1;
-  $: localDarkMode = localMode >= 1;
   let localSoundEnabled = true;
-  
-  // Torchlight mouse/touch tracking
-  let mouseX = 0;
-  let mouseY = 0;
-  
-  function handleMouseMove(e: MouseEvent) {
-    if (localMode !== 2) return;
-    mouseX = e.clientX;
-    mouseY = e.clientY;
-  }
-  
-  function handleTouchMove(e: TouchEvent) {
-    if (localMode !== 2) return;
-    if (e.touches.length > 0) {
-      mouseX = e.touches[0].clientX;
-      mouseY = e.touches[0].clientY;
-    }
+
+  // Light or dark theme; app.html applies the saved one before first paint
+  let isDark = false;
+
+  function setTheme(dark: boolean) {
+    isDark = dark;
+    document.documentElement.classList.toggle('dark', dark);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#12100e' : '#faf7f2');
+    localStorage.setItem('theme', dark ? 'dark' : 'light');
   }
   
   // State
@@ -49,9 +33,7 @@
   let localLoading = true;
   let localShowUpload = false;
   let localShowMap = false;
-  let localShowMobileMenu = false;
   let localSelectedPothole: Report | null = null;
-  let showSplash = true;
   
   // Load more / pagination
   let visibleCount = 10;
@@ -74,37 +56,56 @@
   }
   
   // Sort options
-  type SortOption = 'recent' | 'votes' | 'severity';
+  type SortOption = 'recent' | 'votes' | 'severity' | 'oldest';
+  const sortOptions: { value: SortOption; label: string }[] = [
+    { value: 'recent', label: 'Newest' },
+    { value: 'votes', label: 'Most hit' },
+    { value: 'severity', label: 'Deepest' },
+    { value: 'oldest', label: 'Longest on display' }
+  ];
   let sortBy: SortOption = 'recent';
 
-  // Centralized text color for consistency
-  $: primaryTextColor = localDarkMode ? 'text-zinc-200' : 'text-slate-500';
-  
-  // Theme Color Mapping
-  // Change 'yellow' back to 'cyan' to revert to blue.
-  $: themeColor = 'cyan'; 
-  $: themeColorRGB = themeColor === 'yellow' ? '250, 204, 21' : '34, 211, 238';
 
-  $: blueColor = themeColor === 'yellow' 
-    ? (localDarkMode ? 'text-yellow-400' : 'text-yellow-600')
-    : (localDarkMode ? 'text-cyan-400' : 'text-cyan-600');
-  $: blueBgClass = themeColor === 'yellow'
-    ? (localDarkMode ? 'bg-yellow-400' : 'bg-yellow-500')
-    : (localDarkMode ? 'bg-cyan-400' : 'bg-cyan-500');
-  $: blueShadowClass = localDarkMode ? `rgba(${themeColorRGB}, 0.3)` : `rgba(${themeColorRGB}, 0.2)`;
-  
   // Analytics tracking
   function trackEvent(event: string, data?: Record<string, any>) {
     console.log(`[Analytics] ${event}`, data);
     // Future: Send to analytics service
   }
   
-  $: top3 = [...localReports].sort((a, b) => b.votes - a.votes).slice(0, 3);
+  const timeOf = (r: Report) => new Date(r.created_at).getTime();
+
+  // The report that wins a comparison; null when there are none
+  function pickBest(list: Report[], beats: (a: Report, b: Report) => boolean): Report | null {
+    return list.reduce<Report | null>((best, r) => (!best || beats(r, best) ? r : best), null);
+  }
+
+  $: star = pickBest(localReports, (a, b) => a.votes > b.votes);
+  $: longest = pickBest(localReports, (a, b) => timeOf(a) < timeOf(b));
+  $: deepest = pickBest(localReports, (a, b) => a.severity > b.severity || (a.severity === b.severity && a.votes > b.votes));
+  $: newest = pickBest(localReports, (a, b) => timeOf(a) > timeOf(b));
+  $: awards = [
+    { kind: 'old' as const, data: longest },
+    { kind: 'deep' as const, data: deepest },
+    { kind: 'new' as const, data: newest }
+  ].filter((a): a is { kind: 'old' | 'deep' | 'new'; data: Report } => a.data !== null);
+
+  $: totalHits = localReports.reduce((sum, r) => sum + (r.votes || 0), 0);
+  // The three most hit potholes, shown fanned out in the hero
+  $: podium = [...localReports].sort((a, b) => b.votes - a.votes).slice(0, 3);
+  const FAN = [
+    { x: '0%', r: '-2deg', z: 30 },
+    { x: '-44%', r: '-8deg', z: 20 },
+    { x: '44%', r: '7deg', z: 10 }
+  ];
+
+  // Only the latest 100 are loaded, so past that the real total is unknown
+  $: exhibitCount = localReports.length >= 100 ? '100+' : String(localReports.length);
   
   // Sorted reports based on selected option
   $: sortedReports = [...localReports].sort((a, b) => {
     if (sortBy === 'votes') return b.votes - a.votes;
     if (sortBy === 'severity') return (b.severity || 0) - (a.severity || 0);
+    if (sortBy === 'oldest') return timeOf(a) - timeOf(b);
     return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
   });
   
@@ -129,21 +130,19 @@
         }
         break;
       case 'u':
-        if (!localShowMap && !localSelectedPothole) {
+        if (!localSelectedPothole) {
           localShowUpload = !localShowUpload;
           trackEvent('keyboard_shortcut', { key: 'u', action: 'toggle_upload' });
         }
         break;
       case 'escape':
         localShowUpload = false;
-        localShowMap = false;
         localSelectedPothole = null;
-        localShowMobileMenu = false;
         break;
       case 'd':
-        if (!localShowUpload && !localShowMap && !localSelectedPothole) {
-          localMode = localMode === 1 ? 2 : 1;
-          trackEvent('keyboard_shortcut', { key: 'd', action: 'toggle_torch' });
+        if (!localShowUpload && !localSelectedPothole) {
+          setTheme(!isDark);
+          trackEvent('keyboard_shortcut', { key: 'd', action: 'toggle_theme' });
         }
         break;
     }
@@ -176,14 +175,13 @@
   onMount(() => {
     // Load preferences from localStorage
     if (browser) {
-      const savedMode = localStorage.getItem('displayMode');
       const savedSound = localStorage.getItem('soundEnabled');
       const savedVotes = localStorage.getItem('votedIds');
       const savedSort = localStorage.getItem('sortBy') as SortOption;
       
-      if (savedMode !== null) localMode = parseInt(savedMode) || 1;
+      isDark = document.documentElement.classList.contains('dark');
       if (savedSound !== null) localSoundEnabled = savedSound === 'true';
-      if (savedSort) sortBy = savedSort;
+      if (sortOptions.some(o => o.value === savedSort)) sortBy = savedSort;
       if (savedVotes) {
         try {
           votedIds = new Set(JSON.parse(savedVotes));
@@ -249,7 +247,6 @@
       if (found) {
         console.log('[Deep Link] Success! Opening modal.');
         localSelectedPothole = found;
-        showSplash = false; // Kill splash screen to show modal
         window.history.replaceState({}, '', window.location.pathname);
       } else {
         console.log('[Deep Link] Pothole not found.');
@@ -292,7 +289,7 @@
     // Fallback polling removed to prevent overwriting optimistic updates
     // const interval = setInterval(loadPotholes, 30000);
     
-    trackEvent('page_view', { darkMode: localDarkMode });
+    trackEvent('page_view');
     
     return () => {
       // clearInterval(interval);
@@ -300,12 +297,7 @@
     };
   });
 
-  // No background canvas needed
-  
   // Persist preferences
-  $: if (browser) {
-    localStorage.setItem('darkMode', String(localDarkMode));
-  }
   $: if (browser) {
     localStorage.setItem('soundEnabled', String(localSoundEnabled));
   }
@@ -424,497 +416,250 @@
 <svelte:window on:keydown={handleKeydown} />
 
 <svelte:head>
-  <title>MarkMyPothole - Community Pothole Reporter</title>
+  <title>MarkMyPothole - Every pothole deserves its moment of fame</title>
 </svelte:head>
 
-<div class="min-h-screen relative transition-colors duration-500 {localDarkMode ? 'bg-[#020617]' : 'bg-gradient-to-br from-slate-100 via-blue-50 to-cyan-50'}" on:mousemove={handleMouseMove} on:touchmove={handleTouchMove} on:touchstart={handleTouchMove} role="application">
-  <!-- Dynamic Theme Color Protection -->
-  <div class="hidden text-yellow-400 text-yellow-500 text-yellow-600 bg-yellow-400 bg-yellow-500 bg-yellow-600 text-cyan-400 text-cyan-500 text-cyan-600 bg-cyan-400 bg-cyan-500 bg-cyan-600 border-yellow-400 border-yellow-500 border-cyan-400 border-cyan-500 focus-within:ring-yellow-500/30 focus-within:ring-cyan-500/30 shadow-yellow-400/50 shadow-cyan-400/50"></div>
-  
-  <div class="fixed inset-0 overflow-hidden pointer-events-none" style="z-index: 0">
-    {#if localDarkMode}
-      <!-- Deep Slate Background -->
-      <div class="absolute inset-0 bg-[#020617]"></div>
-      
-      <!-- Noise Texture -->
-      <div class="absolute inset-0 opacity-[0.05]" style="background-image: url('https://grainy-gradients.vercel.app/noise.svg');"></div>
-      
-      <!-- Vignette Effect -->
-      <div class="absolute inset-0" style="background: radial-gradient(circle at center, transparent 0%, rgba(2, 6, 23, 0.4) 60%, rgba(2, 6, 23, 0.8) 100%);"></div>
-
-      <!-- Atmospheric Depth (Hues) -->
-      <div class="absolute inset-0 overflow-hidden">
-        <div class="absolute top-[10%] right-[10%] w-[60vw] h-[60vw] rounded-full opacity-[0.04] blur-[120px]"
-          style="background: radial-gradient(circle at center, rgb({themeColorRGB}) 0%, transparent 70%);"></div>
-      </div>
-    {:else}
-      <!-- Light Mode Static Background (Soft Pastels) -->
-      <div class="absolute top-[-20%] left-[-10%] w-[60vw] h-[60vw] rounded-full bg-rose-200/60 blur-[120px]"></div>
-      <div class="absolute top-[10%] right-[-20%] w-[50vw] h-[50vw] rounded-full bg-cyan-200/60 blur-[100px]"></div>
-      <div class="absolute bottom-[-20%] left-[10%] w-[60vw] h-[60vw] rounded-full bg-violet-200/60 blur-[120px]"></div>
-    {/if}
-  </div>
-
-  {#if showSplash}
-    <LoadingScreen isLoading={localLoading} darkMode={localDarkMode} blueColor={blueColor} themeColorRGB={themeColorRGB} onComplete={() => showSplash = false} />
-  {/if}
-
-  <!-- Header -->
-  <header class="fixed top-0 inset-x-0 z-30 py-1 transition-all duration-300 backdrop-blur-xl border-b {localDarkMode ? 'bg-white/[0.02] border-white/15 shadow-lg shadow-black/10' : 'bg-white/20 border-white/40 shadow-sm'}">
-    <div class="max-w-6xl mx-auto w-full px-4 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <Logo size="48" className="{blueColor} drop-shadow-lg w-10 h-10 sm:w-12 sm:h-12" />
-        <div>
-          <h1 class="font-bold text-lg tracking-tight leading-none {localDarkMode ? 'text-white' : 'text-slate-600'}">
-            Mark<span class={blueColor}>My</span>Pothole
-          </h1>
-          <p class="text-[10px] font-medium tracking-wide {primaryTextColor}">
-            They ignore it, <span class="{blueColor} font-bold">we expose it</span>.
-          </p>
-        </div>
-      </div>
-
-      <!-- Desktop Actions -->
-      <div class="flex items-center gap-1.5 sm:gap-2">
+<div class="flex min-h-screen flex-col bg-gallery text-ink">
+  <header class="sticky top-0 z-30 border-b border-ink/5 bg-gallery/85 backdrop-blur-md">
+    <div class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+      <a href="/" class="flex min-w-0 items-center gap-2.5">
+        <Logo size="28" className="flex-shrink-0" />
+        <span class="truncate font-display text-xl font-bold tracking-[-0.02em]">MarkMyPothole</span>
+      </a>
+      <div class="flex items-center gap-2">
         <button
+          type="button"
           on:click={() => localShowUpload = true}
-          class="group relative w-11 h-11 sm:w-auto sm:h-11 sm:px-6 rounded-full font-black text-[15px] flex items-center justify-center gap-2 transition-all duration-500 active:scale-95 text-white backdrop-blur-[40px] border border-white/40 shadow-2xl overflow-hidden"
-          style="
-            background: 
-              linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0.05) 50%, rgba(0,0,0,0.1) 100%),
-              rgba({themeColorRGB}, 0.6);
-            box-shadow: 
-              inset 0 1px 1px 0 rgba(255, 255, 255, 0.4),
-              inset 0 12px 24px -10px rgba(255, 255, 255, 0.2),
-              inset 0 -1px 1px 0 rgba(0, 0, 0, 0.2);
-          "
+          class="hidden h-10 items-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-gallery transition-colors hover:bg-ink/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign focus-visible:ring-offset-2 sm:flex"
         >
-          <!-- Specular Light Reflection -->
-          <div class="absolute inset-0 opacity-20 pointer-events-none group-hover:translate-x-full transition-transform duration-1000 ease-in-out" 
-               style="background: linear-gradient(90deg, transparent, rgba(255,255,255,0.6), transparent); transform: skewX(-20deg) translateX(-150%);"></div>
-          
-          <span class="relative z-10 transition-transform duration-300 group-hover:translate-x-1">
-            <Camera size={18} />
-          </span>
-          <span class="hidden sm:inline transition-transform duration-300 group-hover:translate-x-1">Mark</span>
+          <Camera size={16} strokeWidth={2} aria-hidden="true" />
+          Report a pothole
         </button>
-        <button
-          on:click={() => localShowMap = true}
-          class="w-11 h-11 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95
-            {localDarkMode 
-              ? '' 
-              : `bg-white/40 border border-white/40 ring-1 ring-white/40 ${blueColor} hover:bg-white/60 shadow-sm backdrop-blur-md`
-            }"
-          style={localDarkMode ? `
-            background: 
-              linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 50%, rgba(255, 255, 255, 0.02) 100%),
-              rgba(255, 255, 255, 0.02);
-            box-shadow: 
-              0px 4px 16px -2px rgba(0, 0, 0, 0.5), 
-              inset 0px 1px 0px 0px rgba(255, 255, 255, 0.4), 
-              inset 0px 0px 0px 1px rgba(255, 255, 255, 0.08);
-            color: rgb(${themeColorRGB});
-          ` : `color: rgb(${themeColorRGB});`}
-        >
-          <MapIcon size={20} class={localDarkMode ? blueColor : ''} />
-        </button>
-        <div class="hidden">
-          <SoundToggle soundEnabled={localSoundEnabled} setSoundEnabled={(v: boolean) => localSoundEnabled = v} darkMode={localDarkMode} blueColor={blueColor} />
-        </div>
-        <ModeToggle mode={localMode} setMode={(v: number) => localMode = v} blueColor={blueColor} themeColorRGB={themeColorRGB} />
+        <ModeToggle dark={isDark} onToggle={() => setTheme(!isDark)} />
       </div>
-
-
     </div>
   </header>
 
-
-
-  <!-- FAB Mobile -->
+  <!-- Report button within thumb reach on phones -->
   <button
+    type="button"
     on:click={() => localShowUpload = true}
-    class="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full flex items-center justify-center sm:hidden transition-all active:scale-95
-      {localDarkMode
-        ? blueColor
-        : `bg-white ${blueColor} shadow-[0_4px_12px_rgba(0,0,0,0.12)] border border-white/60`
-      }"
-    style={localDarkMode ? `
-      background: 
-        linear-gradient(rgba(0, 0, 0, 0) 80%, rgba(255, 243, 215, 0.04) 100%), 
-        linear-gradient(rgba(255, 243, 215, 0.04) 0%, rgba(0, 0, 0, 0) 20%), 
-        linear-gradient(rgba(255, 242, 212, 0.06), rgba(255, 242, 212, 0.02));
-      box-shadow: 
-        rgba(10, 8, 5, 0.2) 0px 12px 24px 0px, 
-        inset 0px 0px 0px 1px rgba(255, 243, 215, 0.06), 
-        inset 0px 0.5px 0.5px 0px rgba(255, 243, 215, 0.24), 
-        inset 0px -0.5px 0.5px 0px rgba(255, 243, 215, 0.24);
-      color: rgb(${themeColorRGB});
-    ` : `color: rgb(${themeColorRGB});`}
+    class="fixed inset-x-5 z-30 flex h-14 items-center justify-center gap-2 rounded-full bg-ink font-semibold text-gallery shadow-[0_12px_32px_-8px_rgb(var(--shadow)/0.5)] transition-transform active:scale-[0.98] sm:hidden"
+    style="bottom: calc(1rem + env(safe-area-inset-bottom));"
   >
-    <Camera size={24} />
+    <Camera size={18} strokeWidth={2} aria-hidden="true" />
+    Report a pothole
   </button>
 
-  <main class="pt-24 pb-1 relative z-10">
-    <!-- Hall of Shame -->
-    <section class="mb-8 max-w-6xl mx-auto px-4">
-      <div class="p-6 rounded-[2.5rem] transition-all duration-300
-        {localDarkMode 
-          ? '' 
-          : 'bg-white/20 border border-white/40 shadow-xl ring-1 ring-white/40 backdrop-blur-xl'
-        }"
-        style={localDarkMode ? `
-          background: 
-            linear-gradient(rgba(0, 0, 0, 0) 80%, rgba(255, 243, 215, 0.04) 100%), 
-            linear-gradient(rgba(255, 243, 215, 0.04) 0%, rgba(0, 0, 0, 0) 20%), 
-            linear-gradient(rgba(255, 242, 212, 0.04), rgba(255, 242, 212, 0.01));
-          border: 1px solid rgba(255, 243, 215, 0.06);
-          box-shadow: 
-            rgba(10, 8, 5, 0.08) 0px 48px 56px 0px, 
-            rgba(10, 8, 5, 0.12) 0px 24px 32px 0px, 
-            inset 0px 0.5px 0.5px 0px rgba(255, 243, 215, 0.12), 
-            inset 0px -0.5px 0.5px 0px rgba(255, 243, 215, 0.08), 
-            inset 0px 4px 12px -6px rgba(255, 243, 215, 0.04);
-        ` : ""}>
-        
-        <div class="flex flex-col items-center justify-center mb-2 text-center">
-          <div class="flex items-center gap-3 mb-2">
-            <div class="p-2 rounded-xl backdrop-blur-md {localDarkMode ? 'bg-gradient-to-b from-[#2a3352] to-[#1e2844] shadow-[0_4px_12px_rgba(0,0,0,0.3)]' : 'bg-white/80 border border-white/60 shadow-[0_4px_12px_rgba(0,0,0,0.06)]'}">
-              <Award size={22} class={blueColor} />
-            </div>
-            <h2 class="text-2xl md:text-3xl font-black tracking-tight {localDarkMode ? 'text-white' : 'text-slate-800'}">
-              Legendary Potholes
-            </h2>
-          </div>
-          
-          <div class="flex items-center gap-3 text-[10px] md:text-xs font-bold tracking-[0.2em] uppercase {blueColor} opacity-90">
-            <span class="w-6 h-px bg-current opacity-50"></span>
-            <span>Hall of Shame</span>
-            <span class="w-6 h-px bg-current opacity-50"></span>
-          </div>
-        </div>
-
-        <p class="text-center text-[11px] sm:text-xs mb-6 px-4 {primaryTextColor}">
-          Earned their <span class="text-transparent bg-clip-text {localDarkMode ? 'bg-[linear-gradient(90deg,#fb923c,#a78bfa,#22d3ee,#fb923c,#fb923c,#a78bfa,#22d3ee,#fb923c)]' : 'bg-[linear-gradient(90deg,#f97316,#7c3aed,#0891b2,#f97316,#f97316,#7c3aed,#0891b2,#f97316)]'} font-bold animate-aura-text">elemental aura</span> through pure destructive power
+  <main class="flex-1 overflow-x-clip">
+    <!-- Hero -->
+    <section class="mx-auto grid w-full max-w-6xl items-center gap-8 px-5 pb-20 pt-12 sm:px-8 sm:pt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10 lg:pb-28">
+      <div>
+        <h1 class="font-display text-[2.75rem] font-bold leading-[1] tracking-[-0.035em] sm:text-[4.25rem]">
+          Every pothole deserves its moment of
+          <span class="relative inline-block">
+            fame
+            <svg class="absolute -bottom-2 left-0 h-3 w-full text-sign sm:-bottom-3 sm:h-4" viewBox="0 0 120 14" preserveAspectRatio="none" fill="none" aria-hidden="true">
+              <path d="M2 9C22 3 38 13 60 7S100 3 118 8" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+            </svg>
+          </span>
+        </h1>
+        <p class="mt-7 max-w-md text-lg leading-relaxed text-ink-2">
+          Photograph the ones you keep hitting, rate how deep they go, and find out how many of your neighbours hit them too.
         </p>
-
-        <div class="flex flex-wrap sm:flex-nowrap items-end justify-center gap-3 sm:gap-6">
-          {#each [top3[1], top3[0], top3[2]].filter(Boolean) as p}
-            <PodiumCard 
-              data={p} 
-              rank={top3.indexOf(p) + 1}
-              onVote={() => handleVote(p.id)}
-              onSelect={(d: Report) => localSelectedPothole = d}
-              darkMode={localDarkMode}
-              soundEnabled={localSoundEnabled}
-            />
-          {/each}
+        <div class="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
+          <button
+            type="button"
+            on:click={() => localShowUpload = true}
+            class="hidden h-12 items-center gap-2 rounded-full bg-ink px-6 font-semibold text-gallery transition-colors hover:bg-ink/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign focus-visible:ring-offset-2 sm:inline-flex"
+          >
+            <Camera size={18} strokeWidth={2} aria-hidden="true" />
+            Report a pothole
+          </button>
+          <a href="#collection" class="group inline-flex items-center gap-1.5 font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign">
+            Browse the potholes
+            <ArrowRight size={18} strokeWidth={2} class="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </a>
         </div>
+        {#if !localLoading && localReports.length > 0}
+          <p class="mt-10 text-sm text-ink-3">
+            <span class="font-semibold tabular-nums text-ink">{totalHits.toLocaleString('en-IN')}</span> hits logged on
+            <span class="font-semibold tabular-nums text-ink">{exhibitCount}</span> {exhibitCount === '1' ? 'pothole' : 'potholes'} so far
+          </p>
+        {/if}
+      </div>
+
+      <!-- The three most hit potholes, fanned out like photos on a table -->
+      <div class="relative isolate mx-auto h-[300px] w-full max-w-[560px] sm:h-[460px]">
+        <div class="pointer-events-none absolute left-1/2 top-1/2 h-[130%] w-[130%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(var(--sign)/0.32),rgb(var(--sign)/0.1)_55%,transparent)] blur-2xl dark:bg-[radial-gradient(closest-side,rgb(var(--sign)/0.28),rgb(var(--sign)/0.08)_55%,transparent)]" aria-hidden="true"></div>
+        {#each podium.length ? podium : [null, null, null] as item, i}
+          {@const pose = FAN[i]}
+          <svelte:element
+            this={item ? 'button' : 'div'}
+            type={item ? 'button' : undefined}
+            on:click={() => item && (localSelectedPothole = item)}
+            role={item ? undefined : 'presentation'}
+            class="absolute left-1/2 top-1/2 w-[48%] max-w-[290px] sm:w-[56%] rounded-[20px] bg-card p-2 text-left shadow-[0_2px_4px_rgb(var(--shadow)/0.04),0_24px_48px_-16px_rgb(var(--shadow)/0.28)] ring-1 ring-ink/5 transition-transform duration-300 ease-out [transform:translate(-50%,-50%)_translateX(var(--x))_rotate(var(--r))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign
+              [z-index:var(--z)] {item ? 'hover:z-40 focus-visible:z-40 hover:[transform:translate(-50%,-50%)_translateX(var(--x))_rotate(var(--r))_scale(1.1)] focus-visible:[transform:translate(-50%,-50%)_translateX(var(--x))_rotate(var(--r))_scale(1.1)]' : 'motion-safe:animate-pulse'}"
+            style="--x: {pose.x}; --r: {pose.r}; --z: {pose.z};"
+          >
+            {#if item}
+              <div class="relative overflow-hidden rounded-[14px]">
+                <img src={imageAt(item.image_url, 580, 700)} alt="" class="aspect-[5/6] w-full bg-raised object-cover" />
+                <span class="absolute left-2.5 top-2.5 rounded-full bg-card/95 px-2.5 py-1 text-xs font-semibold text-ink shadow-sm">#{i + 1} most hit</span>
+              </div>
+              <span class="flex flex-col gap-0.5 px-2 pb-1.5 pt-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+                <span class="truncate font-display text-base font-semibold sm:text-lg tracking-[-0.01em]">{getDisplayLocation(item.location)}</span>
+                <span class="flex-shrink-0 text-sm font-semibold tabular-nums text-sign-ink">{item.votes.toLocaleString('en-IN')} hits</span>
+              </span>
+            {:else}
+              <div class="aspect-[5/6] rounded-[14px] bg-raised"></div>
+              <div class="mx-2 mb-1.5 mt-3 h-5 w-2/3 rounded bg-raised"></div>
+            {/if}
+          </svelte:element>
+        {/each}
       </div>
     </section>
 
-    <!-- Live Feed -->
-    <section class="max-w-6xl mx-auto px-4">
-      <div class="p-6 rounded-[2.5rem] transition-all duration-300
-        {localDarkMode 
-          ? '' 
-          : 'bg-white/20 border border-white/40 shadow-xl ring-1 ring-white/40 backdrop-blur-xl'
-        }"
-        style={localDarkMode ? `
-          background: 
-            linear-gradient(rgba(0, 0, 0, 0) 80%, rgba(255, 243, 215, 0.04) 100%), 
-            linear-gradient(rgba(255, 243, 215, 0.04) 0%, rgba(0, 0, 0, 0) 20%), 
-            linear-gradient(rgba(255, 242, 212, 0.04), rgba(255, 242, 212, 0.01));
-          border: 1px solid rgba(255, 243, 215, 0.06);
-          box-shadow: 
-            rgba(10, 8, 5, 0.08) 0px 48px 56px 0px, 
-            rgba(10, 8, 5, 0.12) 0px 24px 32px 0px, 
-            inset 0px 0.5px 0.5px 0px rgba(255, 243, 215, 0.12), 
-            inset 0px -0.5px 0.5px 0px rgba(255, 243, 215, 0.08), 
-            inset 0px 4px 12px -6px rgba(255, 243, 215, 0.04);
-        ` : ""}>
-      <div class="flex items-center justify-between gap-3 mb-8">
-        <div class="flex items-center gap-3">
-          <div class="p-2.5 rounded-2xl {localDarkMode ? 'bg-gradient-to-b from-[#2a3352] to-[#1e2844] shadow-[0_4px_12px_rgba(0,0,0,0.3)]' : 'bg-white shadow-[0_4px_12px_rgba(0,0,0,0.06)]'}">
-            <PlayStreamIcon size="20" className="{blueColor}" />
-          </div>
+    <!-- Hall of Fame -->
+    {#if awards.length > 0}
+      <section class="mx-auto w-full max-w-6xl px-5 sm:px-8" aria-labelledby="fame-heading">
+        <div class="grid gap-8 rounded-[28px] bg-card p-6 ring-1 ring-ink/5 sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:gap-14">
           <div>
-            <h2 class="text-xl font-bold tracking-tight {localDarkMode ? 'text-white' : 'text-slate-700'}">Feed</h2>
+            <h2 id="fame-heading" class="font-display text-4xl font-bold tracking-[-0.03em] sm:text-5xl">Hall of Fame</h2>
+            <p class="mt-3 max-w-xs text-ink-2">Awards nobody asked for, chosen fairly by the numbers</p>
           </div>
+          <ol class="divide-y divide-ink/5">
+            {#each awards as award (award.kind)}
+              <li>
+                <PodiumCard kind={award.kind} data={award.data} onSelect={(d: Report) => localSelectedPothole = d} />
+              </li>
+            {/each}
+          </ol>
         </div>
-        
-        <!-- Sort Controls - Segmented Buttons with Sliding Indicator -->
-        <div class="relative grid grid-cols-3 p-0 sm:p-1 rounded-full border w-full max-w-[120px] sm:max-w-[320px] h-10 sm:h-auto
-          {localDarkMode 
-            ? 'border-[#fff3d7]/10' 
-            : 'bg-white/40 border-white/40 shadow-sm backdrop-blur-xl'
-          }"
-          style={localDarkMode ? `
-            background: 
-              linear-gradient(rgba(0, 0, 0, 0) 80%, rgba(255, 243, 215, 0.04) 100%), 
-              linear-gradient(rgba(255, 243, 215, 0.04) 0%, rgba(0, 0, 0, 0) 20%), 
-              linear-gradient(rgba(255, 242, 212, 0.06), rgba(255, 242, 212, 0.02));
-            box-shadow: 
-              inset 0px 0.5px 0.5px 0px rgba(255, 243, 215, 0.12), 
-              inset 0px -0.5px 0.5px 0px rgba(255, 243, 215, 0.12);
-          ` : ""}>
-          
-          <!-- Sliding Indicator -->
-          <!-- Desktop Indicator -->
-          <div 
-            class="absolute top-1 bottom-1 rounded-full transition-all duration-200 ease-out border shadow-sm hidden sm:block
-              {localDarkMode ? 'border-transparent' : 'bg-white border-black/5'}"
-            style="
-              width: calc((100% - 8px) / 3); 
-              left: 4px;
-              transform: translateX({sortBy === 'recent' ? '0%' : sortBy === 'votes' ? '100%' : '200%'});
-              {localDarkMode ? `
-                background: 
-                  linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 50%, rgba(255, 255, 255, 0.02) 100%),
-                  rgba(255, 255, 255, 0.02);
-                box-shadow: 
-                  0px 4px 16px -2px rgba(0, 0, 0, 0.5), 
-                  inset 0px 1px 0px 0px rgba(255, 255, 255, 0.4), 
-                  inset 0px 0px 0px 1px rgba(255, 255, 255, 0.08);
-              ` : ''}
-            "
-          ></div>
+      </section>
+    {/if}
 
-          <!-- Mobile Indicator -->
-          <div 
-            class="absolute top-[4px] bottom-1 rounded-full transition-all duration-200 ease-out border shadow-sm block sm:hidden
-              {localDarkMode ? 'border-transparent' : 'bg-white border-black/5'}"
-            style="
-              width: 28%;
-              left: calc({sortBy === 'recent' ? 0 : sortBy === 'votes' ? 1 : 2} * 33.333% + 2.666%);
-              {localDarkMode ? `
-                background: 
-                  linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 50%, rgba(255, 255, 255, 0.02) 100%),
-                  rgba(255, 255, 255, 0.02);
-                box-shadow: 
-                  0px 4px 16px -2px rgba(0, 0, 0, 0.5), 
-                  inset 0px 1px 0px 0px rgba(255, 255, 255, 0.4), 
-                  inset 0px 0px 0px 1px rgba(255, 255, 255, 0.08);
-              ` : ''}
-            "
-          ></div>
-          
-          <button 
-            on:click={() => sortBy = 'recent'}
-            class="group relative z-10 py-2 rounded-full flex items-center justify-center gap-1.5 text-[10px] sm:text-xs font-bold transition-colors duration-300
-              {sortBy === 'recent' 
-                ? blueColor
-                : localDarkMode ? 'text-zinc-300 hover:text-zinc-200' : 'text-slate-500 hover:text-slate-700'
-              }"
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" class="{blueColor} {sortBy === 'recent' ? '' : 'opacity-70 group-hover:opacity-100'}" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-              <path fill-rule="evenodd" clip-rule="evenodd" d="M22 12c0 5.523-4.477 10-10 10S2 17.523 2 12 6.477 2 12 2s10 4.477 10 10zm-4.581 3.324a1 1 0 0 0-.525-1.313L13 12.341V6.5a1 1 0 0 0-2 0v6.17c0 .6.357 1.143.909 1.379l4.197 1.8a1 1 0 0 0 1.313-.525z" />
-            </svg>
-            <span class="hidden sm:inline">Latest</span>
-          </button>
-          <button 
-            on:click={() => sortBy = 'votes'}
-            class="group relative z-10 py-2 rounded-full flex items-center justify-center gap-1.5 text-[10px] sm:text-xs font-bold transition-colors duration-300
-              {sortBy === 'votes' 
-                ? blueColor
-                : localDarkMode ? 'text-zinc-300 hover:text-zinc-200' : 'text-slate-500 hover:text-slate-700'
-              }"
-          >
-            <TrendingUp size={16} class="text-emerald-400 {sortBy === 'votes' ? '' : 'opacity-70 group-hover:opacity-100'}" />
-            <span class="hidden sm:inline">Ranked</span>
-          </button>
-          <button 
-            on:click={() => sortBy = 'severity'}
-            class="group relative z-10 py-2 rounded-full flex items-center justify-center gap-1.5 text-[10px] sm:text-xs font-bold transition-colors duration-300
-              {sortBy === 'severity' 
-                ? blueColor
-                : localDarkMode ? 'text-zinc-300 hover:text-zinc-200' : 'text-slate-500 hover:text-slate-700'
-              }"
-          >
-            <svg viewBox="0 0 128 128" width="16" height="16" class="text-red-500 {sortBy === 'severity' ? '' : 'opacity-70 group-hover:opacity-100'}" aria-hidden="true" role="img" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
-              <path d="M117.95 95.7c25.01-27.3-28.72-49.4-65.53-44.38c-41.89 3.58-68.95 33.41-28.93 53.74c30.38 15.44 79.32 7.93 94.46-9.36c-.01 0-.01 0 0 0c-.01 0-.01 0 0 0zM64 109.27c-24.1 0-45.21-7.87-52.9-18.51c13.71-34.17 93.92-32.23 105.8 0c-7.69 10.63-28.8 18.51-52.9 18.51z" fill="currentColor"></path>
-              <ellipse cx="64" cy="82" rx="57.07" ry="29.74" fill="currentColor" opacity="0.4"></ellipse>
-            </svg>
-            <span class="hidden sm:inline">Severe</span>
-          </button>
-        </div>
-      </div>
-
-      {#if localLoading}
-        <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
-          {#each Array(8) as _, i}
-            <div class="rounded-3xl overflow-hidden animate-pulse {localDarkMode ? 'bg-white/5' : 'bg-black/5'}">
-              <div class="aspect-square {localDarkMode ? 'bg-white/5' : 'bg-black/5'}"></div>
-              <div class="p-4 space-y-3">
-                <div class="h-4 rounded-full mb-3 w-3/4 {localDarkMode ? 'bg-white/10' : 'bg-black/10'}"></div>
-                <div class="flex items-center justify-between">
-                  <div class="h-3 rounded-full w-16 {localDarkMode ? 'bg-white/5' : 'bg-black/5'}"></div>
-                  <div class="h-7 rounded-full w-14 {localDarkMode ? 'bg-white/10' : 'bg-black/10'}"></div>
-                </div>
+    <!-- All potholes -->
+    <section id="collection" class="scroll-mt-16" aria-labelledby="collection-heading">
+      <div class="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 sm:py-24">
+        <div class="flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <h2 id="collection-heading" class="font-display text-4xl font-bold tracking-[-0.03em] sm:text-5xl">All potholes</h2>
+            <p class="mt-3 max-w-md text-ink-2">Every one was found the hard way, by someone driving over it</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            {#if !localShowMap}
+              <div class="flex flex-wrap rounded-full bg-raised p-1" role="group" aria-label="Sort potholes">
+                {#each sortOptions as option}
+                  <button
+                    type="button"
+                    on:click={() => sortBy = option.value}
+                    aria-pressed={sortBy === option.value}
+                    class="h-9 rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign
+                      {sortBy === option.value ? 'bg-card text-ink shadow-[0_1px_3px_rgb(var(--shadow)/0.12)]' : 'text-ink-2 hover:text-ink'}"
+                  >
+                    {option.label}
+                  </button>
+                {/each}
               </div>
+            {/if}
+            <div class="flex rounded-full bg-raised p-1" role="group" aria-label="View">
+              {#each [{ map: false, label: 'Grid', icon: LayoutGrid }, { map: true, label: 'Map', icon: MapIcon }] as view}
+                <button
+                  type="button"
+                  on:click={() => localShowMap = view.map}
+                  aria-pressed={localShowMap === view.map}
+                  class="flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign
+                    {localShowMap === view.map ? 'bg-card text-ink shadow-[0_1px_3px_rgb(var(--shadow)/0.12)]' : 'text-ink-2 hover:text-ink'}"
+                >
+                  <svelte:component this={view.icon} size={16} strokeWidth={2} aria-hidden="true" />
+                  {view.label}
+                </button>
+              {/each}
             </div>
-          {/each}
-        </div>
-      {:else if localReports.length === 0}
-        <div class="text-center py-10 px-6 rounded-3xl border border-dashed {localDarkMode ? 'bg-white/[0.02] border-white/10' : 'bg-white/40 border-slate-300'}">
-          <div class="mb-6 flex justify-center">
-            <svg viewBox="0 0 24 24" class="w-16 h-16" xmlns="http://www.w3.org/2000/svg">
-              <line x1="11.95" y1="16.5" x2="12.05" y2="16.5" class="{blueColor} stroke-current" style="fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.5;"></line>
-              <path d="M3,12a9,9,0,0,1,9-9h0a9,9,0,0,1,9,9h0a9,9,0,0,1-9,9h0a9,9,0,0,1-9-9Zm9,0V7" class="{blueColor} stroke-current" style="fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2;"></path>
-            </svg>
           </div>
-          <h3 class="text-lg font-bold mb-2 {localDarkMode ? 'text-white' : 'text-slate-800'}">Roads are perfect? Kinda suspicious.</h3>
-          <p class="text-sm max-w-xs mx-auto leading-relaxed {primaryTextColor}">
-            Mark the first Pothole
-          </p>
-          <button 
-            on:click={() => localShowUpload = true}
-            class="group relative mt-6 px-6 py-2.5 rounded-full font-black text-sm flex items-center justify-center gap-2 transition-all duration-500 active:scale-95 text-white backdrop-blur-[40px] border border-white/40 shadow-2xl overflow-hidden mx-auto"
-            style="
-              background: 
-                linear-gradient(135deg, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0.05) 50%, rgba(0,0,0,0.1) 100%),
-                rgba({themeColorRGB}, 0.6);
-              box-shadow: 
-                inset 0 1px 1px 0 rgba(255, 255, 255, 0.4),
-                inset 0 12px 24px -10px rgba(255, 255, 255, 0.2),
-                inset 0 -1px 1px 0 rgba(0, 0, 0, 0.2);
-            "
-          >
-            <!-- Specular Light Reflection -->
-            <div class="absolute inset-0 opacity-20 pointer-events-none group-hover:translate-x-full transition-transform duration-1000 ease-in-out" 
-                 style="background: linear-gradient(90deg, transparent, rgba(255,255,255,0.6), transparent); transform: skewX(-20deg) translateX(-150%);"></div>
-            
-            <span class="relative z-10 transition-transform duration-300 group-hover:translate-x-1">
-              <Camera size={18} />
-            </span>
-            <span class="relative z-10 transition-transform duration-300 group-hover:translate-x-1">Mark</span>
-          </button>
         </div>
-      {:else}
-        <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
-          {#each visibleReports as p, i (p.id)}
-            <ReportCard 
-              data={p} 
-              index={i}
-              onVote={() => handleVote(p.id)}
-              onSelect={(d: Report) => localSelectedPothole = d}
-              darkMode={localDarkMode}
-              soundEnabled={localSoundEnabled}
-              blueColor={blueColor}
-            />
-          {/each}
+
+        <div class="mt-10">
+          {#if localShowMap}
+            <div class="h-[70vh] overflow-hidden rounded-[28px] ring-1 ring-ink/5">
+              <MapView reports={localReports} />
+            </div>
+          {:else if localLoading}
+            <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-5" role="status" aria-label="Loading potholes">
+              {#each Array(6) as _}
+                <div class="rounded-[20px] bg-card p-2 ring-1 ring-ink/5 motion-safe:animate-pulse">
+                  <div class="aspect-[4/3] rounded-[14px] bg-raised"></div>
+                  <div class="space-y-3 p-3">
+                    <div class="h-5 w-2/3 rounded bg-raised"></div>
+                    <div class="h-10 rounded bg-raised"></div>
+                  </div>
+                </div>
+              {/each}
+            </div>
+          {:else if localReports.length === 0}
+            <div class="rounded-[28px] border-2 border-dashed border-ink/10 px-6 py-20 text-center">
+              <h3 class="font-display text-3xl font-bold tracking-[-0.02em]">No potholes yet</h3>
+              <p class="mt-3 text-ink-2">Either the roads are perfect, or nobody has reported one yet</p>
+              <button
+                type="button"
+                on:click={() => localShowUpload = true}
+                class="mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-ink px-6 font-semibold text-gallery transition-colors hover:bg-ink/85"
+              >
+                <Camera size={18} strokeWidth={2} aria-hidden="true" />
+                Report the first one
+              </button>
+            </div>
+          {:else}
+            <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-5">
+              {#each visibleReports as p (p.id)}
+                <ReportCard
+                  data={p}
+                  onVote={() => handleVote(p.id)}
+                  onSelect={(d: Report) => localSelectedPothole = d}
+                  soundEnabled={localSoundEnabled}
+                />
+              {/each}
+            </div>
+
+            {#if hasMore}
+              <div class="mt-14 text-center">
+                <button
+                  type="button"
+                  on:click={loadMore}
+                  class="h-12 rounded-full bg-card px-6 font-semibold ring-1 ring-ink/10 transition-colors hover:bg-raised"
+                >
+                  Show more <span class="font-normal text-ink-3 tabular-nums">({localReports.length - visibleCount} left)</span>
+                </button>
+              </div>
+            {/if}
+          {/if}
         </div>
-        
-        {#if hasMore}
-          <div class="mt-8 text-center">
-            <button 
-              on:click={loadMore}
-              class="px-8 py-3 rounded-full font-bold text-sm transition-all duration-200 hover:scale-105 border ring-1 backdrop-blur-md
-                {localDarkMode 
-                  ? `bg-white/[0.05] border-white/10 ring-white/5 ${blueColor} hover:bg-white/10` 
-                  : `bg-white/40 border-white/40 ring-white/40 ${blueColor} hover:bg-white/60 shadow-sm`
-                }"
-            >
-              Load More ({localReports.length - visibleCount} remaining)
-            </button>
-          </div>
-        {/if}
-      {/if}
       </div>
     </section>
   </main>
 
-  <!-- Footer -->
-  <footer class="relative z-10 py-8 text-center {localDarkMode ? 'bg-gradient-to-t from-black/20 to-transparent' : 'bg-gradient-to-t from-white/30 to-transparent'}">
-    <div class="max-w-6xl mx-auto px-4">
-      <div class="p-6 rounded-[2.5rem] transition-all duration-300
-        {localDarkMode 
-          ? '' 
-          : 'bg-white/20 border border-white/40 shadow-xl ring-1 ring-white/40 backdrop-blur-xl'
-        }"
-        style={localDarkMode ? `
-          background: 
-            linear-gradient(rgba(0, 0, 0, 0) 80%, rgba(255, 243, 215, 0.04) 100%), 
-            linear-gradient(rgba(255, 243, 215, 0.04) 0%, rgba(0, 0, 0, 0) 20%), 
-            linear-gradient(rgba(255, 242, 212, 0.04), rgba(255, 242, 212, 0.01));
-          border: 1px solid rgba(255, 243, 215, 0.06);
-          box-shadow: 
-            rgba(10, 8, 5, 0.08) 0px 48px 56px 0px, 
-            rgba(10, 8, 5, 0.12) 0px 24px 32px 0px, 
-            inset 0px 0.5px 0.5px 0px rgba(255, 243, 215, 0.12), 
-            inset 0px -0.5px 0.5px 0px rgba(255, 243, 215, 0.08), 
-            inset 0px 4px 12px -6px rgba(255, 243, 215, 0.04);
-        ` : ""}>
-        <div class="flex flex-col items-center gap-4">
-        <div class="flex items-center gap-2 text-sm font-medium {primaryTextColor}">
-          Made with <span class="text-red-500 font-bold">frustration</span>
-          <AngryEmoji size="20" className="inline-block relative text-red-500" /> & powered by :
-        </div>
-        
-        <div class="flex flex-wrap justify-center items-center gap-x-3 gap-y-2 w-full">
-          {#each [
-            { 
-              name: 'Svelte', 
-              url: 'https://svelte.dev', 
-              color: 'hover:text-orange-500 hover:bg-orange-500/10 hover:border-orange-500/20',
-              logo: 'https://cdn.simpleicons.org/svelte/FF3E00'
-            },
-
-            { 
-              name: 'Supabase', 
-              url: 'https://supabase.com', 
-              color: 'hover:text-emerald-500 hover:bg-emerald-500/10 hover:border-emerald-500/20',
-              logo: 'https://cdn.simpleicons.org/supabase/3ECF8E'
-            },
-            { 
-              name: 'Cloudinary', 
-              url: 'https://cloudinary.com', 
-              color: 'hover:text-blue-500 hover:bg-blue-500/10 hover:border-blue-500/20',
-              logo: 'https://cdn.simpleicons.org/cloudinary/3448C5'
-            },
-            { 
-              name: 'TensorFlow.js', 
-              url: 'https://www.tensorflow.org/js', 
-              color: 'hover:text-yellow-500 hover:bg-yellow-500/10 hover:border-yellow-500/20',
-              logo: 'https://cdn.simpleicons.org/tensorflow/FF6F00'
-            },
-
-            { 
-              name: 'OpenStreetMap', 
-              url: 'https://www.openstreetmap.org', 
-              color: 'hover:text-lime-500 hover:bg-lime-500/10 hover:border-lime-500/20',
-              logo: 'https://cdn.simpleicons.org/openstreetmap/7EBC6F'
-            }
-          ] as tech}
-            <a 
-              href={tech.url} 
-              target="_blank" 
-              rel="noopener noreferrer" 
-              class="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all hover:pl-5 hover:pr-3 border
-                {localDarkMode ? 'text-zinc-300 bg-white/5 border-transparent' : 'bg-white/40 border-white/40 shadow-sm text-slate-500 hover:text-slate-800'} {tech.color}"
-              style={localDarkMode ? `
-                background: 
-                  linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 50%, rgba(255, 255, 255, 0.02) 100%),
-                  rgba(255, 255, 255, 0.02);
-                border-color: rgba(255, 255, 255, 0.1);
-                box-shadow: 
-                  0px 4px 16px -2px rgba(0, 0, 0, 0.5), 
-                  inset 0px 1px 0px 0px rgba(255, 255, 255, 0.4), 
-                  inset 0px 0px 0px 1px rgba(255, 255, 255, 0.08);
-              ` : ""}>
-              <img src={tech.logo} alt={tech.name} class="w-3.5 h-3.5 object-contain" />
-              {tech.name}
-            </a>
-          {/each}
-        </div>
-
-        <div class="w-full max-w-[32rem] h-px {localDarkMode ? 'bg-white/10' : 'bg-black/10'}"></div>
-        
-        <p class="text-xs leading-relaxed max-w-none mx-auto opacity-70 {primaryTextColor}">
-          All content is crowdsourced. I take no responsibility for image accuracy, authenticity, or ownership.
-        </p>
+  <!-- Extra bottom space on phones keeps the footer above the report button -->
+  <footer class="border-t border-ink/5 text-sm text-ink-3">
+    <div class="mx-auto flex w-full max-w-6xl flex-col gap-4 px-5 pb-28 pt-10 sm:flex-row sm:justify-between sm:px-8 sm:pb-10">
+      <div>
+        <p class="font-display text-lg font-semibold text-ink">The potholes never close</p>
+        <p class="mt-1.5 max-w-lg">Run by residents, not by any government body. All content is crowdsourced. I take no responsibility for image accuracy, authenticity, or ownership.</p>
       </div>
+      <p class="sm:text-right">
+        Built with
+        {#each [
+          { name: 'Svelte', url: 'https://svelte.dev' },
+          { name: 'Supabase', url: 'https://supabase.com' },
+          { name: 'Cloudinary', url: 'https://cloudinary.com' },
+          { name: 'TensorFlow.js', url: 'https://www.tensorflow.org/js' },
+          { name: 'OpenStreetMap', url: 'https://www.openstreetmap.org' }
+        ] as tech, i}
+          {i > 0 ? ', ' : ''}<a href={tech.url} target="_blank" rel="noopener noreferrer" class="underline decoration-ink/20 underline-offset-2 hover:text-ink">{tech.name}</a>
+        {/each}
+      </p>
     </div>
-  </div>
   </footer>
 
   <!-- Modals -->
@@ -922,18 +667,6 @@
     <UploadModal 
       onClose={() => localShowUpload = false}
       onCreate={handleCreate}
-      darkMode={localDarkMode}
-      blueColor={blueColor}
-      blueBgClass={blueBgClass}
-      themeColorRGB={themeColorRGB}
-    />
-  {/if}
-
-  {#if localShowMap}
-    <MapView 
-      reports={localReports}
-      onClose={() => localShowMap = false}
-      darkMode={localDarkMode}
     />
   {/if}
 
@@ -942,9 +675,7 @@
       data={localSelectedPothole}
       onClose={() => localSelectedPothole = null}
       onVote={() => localSelectedPothole && handleVote(localSelectedPothole.id)}
-      darkMode={localDarkMode}
       soundEnabled={localSoundEnabled}
-      blueColor={blueColor}
     />
   {/if}
 
@@ -954,27 +685,7 @@
       message={toast.message} 
       type={toast.type} 
       onClose={() => removeToast(toast.id)} 
-      blueColor={blueColor}
-      themeColor={themeColor}
     />
   {/each}
 
-  <!-- Torchlight Mode Overlay -->
-  {#if localMode === 2}
-    <div 
-      class="fixed inset-0 pointer-events-none"
-      style="
-        z-index: 9999;
-        background: radial-gradient(
-          circle 200px at {mouseX}px {mouseY}px,
-          transparent 0%,
-          transparent 40%,
-          rgba(0,0,0,0.3) 55%,
-          rgba(0,0,0,0.6) 70%,
-          rgba(0,0,0,0.85) 85%,
-          black 100%
-        );
-      "
-    ></div>
-  {/if}
 </div>
