@@ -3,7 +3,7 @@
   import ExhibitPhoto from './ExhibitPhoto.svelte';
   import { getSizeFromSeverity, getDisplayLocation, daysOnDisplay, formatDate, imageAt, type Report } from '$lib/stores';
 
-  // One row of the Hall of Fame
+  // One award tile of the Hall of Fame
   const AWARDS = {
     old: { title: 'Longest wait', icon: Hourglass },
     deep: { title: 'Deepest', icon: ArrowDownToLine },
@@ -23,20 +23,21 @@
       : formatDate(data.created_at);
 </script>
 
-<article class="group relative flex items-center gap-4 py-4 sm:gap-5">
-  <div class="flex w-16 flex-shrink-0 flex-col items-center gap-1.5 sm:w-20">
-    <span class="flex h-9 w-9 items-center justify-center rounded-full bg-sign/15 text-sign-ink ring-1 ring-sign/25">
-      <svelte:component this={award.icon} size={16} strokeWidth={2} aria-hidden="true" />
-    </span>
-    <div class="w-full overflow-hidden rounded-xl">
-      <ExhibitPhoto src={imageAt(data.image_url, 160, 160)} aspect="aspect-square" />
+<article class="group relative flex flex-col border-2 border-ink bg-card transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[6px_6px_0_rgb(var(--sign))]">
+  <!-- Award header strip -->
+  <span class="flex items-center gap-2 bg-sign px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-ink">
+    <svelte:component this={award.icon} size={14} strokeWidth={2.5} aria-hidden="true" />
+    {award.title}
+  </span>
+
+  <div class="overflow-hidden">
+    <div class="transition-transform duration-500 ease-out group-hover:scale-[1.04]">
+      <ExhibitPhoto src={imageAt(data.image_url, 500, 375)} aspect="aspect-[4/3]" />
     </div>
   </div>
-  <div class="min-w-0 flex-1">
-    <p class="text-[13px] font-medium text-sign-ink">
-      {award.title}
-    </p>
-    <h3 class="mt-0.5 truncate font-display text-xl font-semibold tracking-[-0.015em]">
+
+  <div class="flex min-w-0 items-baseline justify-between gap-2 px-3 py-3">
+    <h3 class="min-w-0 truncate font-display text-sm font-bold uppercase tracking-[-0.01em]">
       <button
         type="button"
         on:click={() => onSelect(data)}
@@ -45,6 +46,6 @@
         {getDisplayLocation(data.location)}
       </button>
     </h3>
+    <span class="flex-shrink-0 font-mono text-xs font-bold tabular-nums text-sign-ink">{figure}</span>
   </div>
-  <p class="flex-shrink-0 text-right font-display text-lg font-semibold tabular-nums text-ink-2">{figure}</p>
 </article>

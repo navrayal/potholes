@@ -4,7 +4,6 @@
   import { Camera } from 'lucide-svelte';
   import ModeToggle from '$lib/components/ModeToggle.svelte';
   import Hero from '$lib/components/Hero.svelte';
-  import Ticker from '$lib/components/Ticker.svelte';
   import StatsBand from '$lib/components/StatsBand.svelte';
   import HallOfFame from '$lib/components/HallOfFame.svelte';
   import StateLeaderboard from '$lib/components/StateLeaderboard.svelte';
@@ -14,8 +13,8 @@
   import Toast from '$lib/components/Toast.svelte';
   import Logo from '$lib/components/Logo.svelte';
 
-  import { 
-    SUPABASE_URL, SUPABASE_ANON_KEY, getDisplayLocation, getSizeFromSeverity, formatHits, imageAt, shareUrl, loadVotedIds, rankStates, type Report
+  import {
+    SUPABASE_URL, SUPABASE_ANON_KEY, getDisplayLocation, getSizeFromSeverity, formatHits, imageAt, shareUrl, loadVotedIds, rankStates, coordsOf, distanceKm, type Report
   } from '$lib/stores';
   import type { PageData } from './$types';
 
@@ -75,14 +74,41 @@
   }
   
   // Sort options
-  type SortOption = 'recent' | 'votes' | 'severity' | 'oldest';
+  type SortOption = 'recent' | 'votes' | 'severity' | 'oldest' | 'nearest';
   const sortOptions: { value: SortOption; label: string }[] = [
     { value: 'recent', label: 'Newest' },
     { value: 'votes', label: 'Most hit' },
     { value: 'severity', label: 'Deepest' },
+    { value: 'nearest', label: 'Nearest' },
     { value: 'oldest', label: 'Longest on display' }
   ];
   let sortBy: SortOption = 'recent';
+
+  // The user's position, for the "Nearest" sort
+  let userCoords: { lat: number; lng: number } | null = null;
+  let locating = false;
+
+  function requestLocation() {
+    if (locating || userCoords) return;
+    if (!browser || !navigator.geolocation) {
+      showToast("Your browser can't share your location.", 'error');
+      sortBy = 'recent';
+      return;
+    }
+    locating = true;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        locating = false;
+      },
+      () => {
+        locating = false;
+        showToast('Location unavailable — showing newest instead.', 'error');
+        if (sortBy === 'nearest') sortBy = 'recent';
+      },
+      { timeout: 10000, maximumAge: 60000 }
+    );
+  }
 
 
   // Analytics tracking
@@ -112,12 +138,6 @@
   // The three most hit potholes, shown fanned out in the hero
   $: podium = [...localReports].sort((a, b) => b.votes - a.votes).slice(0, 3);
 
-  // Ticker: the eight most-hit potholes
-  $: tickerItems = [...localReports]
-    .sort((a, b) => b.votes - a.votes)
-    .slice(0, 8)
-    .map((r) => ({ label: getDisplayLocation(r.location), hits: r.votes }));
-
   // Deepest severity on display, for the stats band
   $: deepestLabel = deepest ? getSizeFromSeverity(deepest.severity).label : '';
 
@@ -128,17 +148,28 @@
   // States ranked by hits, for the leaderboard
   $: states = rankStates(localReports).slice(0, 5);
   $: topStateHits = Math.max(1, states[0]?.hits ?? 0);
-
   // Only the latest 100 are loaded, so past that the real total is unknown
   $: exhibitCount = localReports.length >= 100 ? '100+' : String(localReports.length);
-  
+
   // Sorted reports based on selected option
   $: sortedReports = [...localReports].sort((a, b) => {
     if (sortBy === 'votes') return b.votes - a.votes;
     if (sortBy === 'severity') return (b.severity || 0) - (a.severity || 0);
     if (sortBy === 'oldest') return timeOf(a) - timeOf(b);
+    if (sortBy === 'nearest') {
+      if (!userCoords) return timeOf(b) - timeOf(a);
+      const da = coordsOf(a.location);
+      const db = coordsOf(b.location);
+      if (!da && !db) return 0;
+      if (!da) return 1;
+      if (!db) return -1;
+      return distanceKm(userCoords, da) - distanceKm(userCoords, db);
+    }
     return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
   });
+
+  // Ask for the user's position the first time they sort by distance
+  $: if (sortBy === 'nearest' && !userCoords) requestLocation();
   
   $: visibleReports = sortedReports.slice(0, visibleCount);
   $: hasMore = sortedReports.length > visibleCount;
@@ -451,19 +482,19 @@
 </svelte:head>
 
 <div class="flex min-h-screen flex-col bg-gallery text-ink">
-  <header class="sticky top-0 z-30 border-b border-ink/5 bg-gallery/85 backdrop-blur-md">
+  <header class="sticky top-0 z-30 border-b-2 border-ink bg-gallery/90 backdrop-blur-md">
     <div class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
       <a href="/" class="flex min-w-0 items-center gap-2.5">
         <Logo size="28" className="flex-shrink-0" />
-        <span class="truncate font-display text-xl font-bold tracking-[-0.02em]">MarkMyPothole</span>
+        <span class="truncate font-display text-xl font-bold uppercase tracking-[-0.01em]">MarkMyPothole</span>
       </a>
       <div class="flex items-center gap-2">
         <button
           type="button"
           on:click={() => localShowUpload = true}
-          class="hidden h-10 items-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-gallery transition-colors hover:bg-ink/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign focus-visible:ring-offset-2 sm:flex"
+          class="hidden h-10 items-center gap-2 border-2 border-ink bg-sign px-4 font-mono text-xs font-bold uppercase tracking-[0.1em] text-ink shadow-[3px_3px_0_rgb(var(--ink))] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none sm:flex"
         >
-          <Camera size={16} strokeWidth={2} aria-hidden="true" />
+          <Camera size={16} strokeWidth={2.5} aria-hidden="true" />
           Report a pothole
         </button>
         <ModeToggle dark={isDark} onToggle={() => setTheme(!isDark)} />
@@ -475,7 +506,7 @@
   <button
     type="button"
     on:click={() => localShowUpload = true}
-    class="fixed inset-x-5 z-30 flex h-14 items-center justify-center gap-2 rounded-full bg-ink font-semibold text-gallery shadow-[0_12px_32px_-8px_rgb(var(--shadow)/0.5)] transition-all duration-300 active:scale-[0.98] sm:hidden
+    class="fixed inset-x-5 z-30 flex h-14 items-center justify-center gap-2 border-2 border-ink bg-sign font-bold uppercase tracking-[0.08em] text-ink shadow-[0_6px_0_rgb(var(--ink))] transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] active:translate-y-[2px] active:shadow-none sm:hidden
       {heroVisible ? 'pointer-events-none translate-y-4 opacity-0' : 'translate-y-0 opacity-100'}"
     style="bottom: calc(1rem + env(safe-area-inset-bottom));"
     aria-hidden={heroVisible}
@@ -497,21 +528,7 @@
       onVisibleChange={(v: boolean) => heroVisible = v}
     />
 
-    <Ticker items={tickerItems} />
-
-    {#if !localLoading && localReports.length > 0}
-      <StatsBand potholes={exhibitCount} hits={totalHits} deepest={deepestLabel} bumpiestState={states[0]?.state ?? ''} />
-    {/if}
-
-    <!-- Hall of Fame -->
-    {#if awards.length > 0}
-      <HallOfFame {awards} onSelect={(d: Report) => localSelectedPothole = d} />
-    {/if}
-
-    <!-- State leaderboard -->
-    {#if states.length >= 2}
-      <StateLeaderboard {states} {topStateHits} />
-    {/if}
+    <StatsBand potholes={exhibitCount} hits={totalHits} deepest={deepestLabel} bumpiestState={states[0]?.state ?? ''} />
 
     <!-- All potholes -->
     <CollectionSection
@@ -525,6 +542,7 @@
       remaining={localReports.length - visibleCount}
       {votedIds}
       soundEnabled={localSoundEnabled}
+      locating={sortBy === 'nearest' && !userCoords}
       onVote={(id: string | number) => handleVote(String(id))}
       onSelect={(d: Report) => localSelectedPothole = d}
       onReport={() => localShowUpload = true}
@@ -532,16 +550,26 @@
       onSortChange={(v: string) => sortBy = v as SortOption}
       onToggleMap={(v: boolean) => localShowMap = v}
     />
+
+    <!-- Hall of Fame -->
+    {#if awards.length > 0}
+      <HallOfFame {awards} onSelect={(d: Report) => localSelectedPothole = d} />
+    {/if}
+
+    <!-- State leaderboard -->
+    {#if states.length >= 2}
+      <StateLeaderboard {states} {topStateHits} />
+    {/if}
   </main>
 
   <!-- Extra bottom space on phones keeps the footer above the report button -->
-  <footer class="border-t border-ink/5 text-sm text-ink-3">
+  <footer class="border-t-2 border-ink bg-ink text-sm text-gallery/70">
     <div class="mx-auto flex w-full max-w-6xl flex-col gap-4 px-5 pb-28 pt-10 sm:flex-row sm:justify-between sm:px-8 sm:pb-10">
       <div>
-        <p class="font-display text-lg font-semibold text-ink">The potholes never close</p>
+        <p class="font-display text-lg font-bold uppercase text-gallery">The potholes never close</p>
         <p class="mt-1.5 max-w-lg">Run by residents, not by any government body. All content is crowdsourced. I take no responsibility for image accuracy, authenticity, or ownership.</p>
       </div>
-      <p class="sm:text-right">
+      <p class="font-mono text-xs sm:text-right">
         Built with
         {#each [
           { name: 'Svelte', url: 'https://svelte.dev' },
@@ -550,8 +578,11 @@
           { name: 'TensorFlow.js', url: 'https://www.tensorflow.org/js' },
           { name: 'OpenStreetMap', url: 'https://www.openstreetmap.org' }
         ] as tech, i}
-          {i > 0 ? ', ' : ''}<a href={tech.url} target="_blank" rel="noopener noreferrer" class="underline decoration-ink/20 underline-offset-2 hover:text-ink">{tech.name}</a>
+          {i > 0 ? ', ' : ''}<a href={tech.url} target="_blank" rel="noopener noreferrer" class="underline decoration-sign/60 underline-offset-2 hover:text-gallery">{tech.name}</a>
         {/each}
+      </p>
+      <p class="font-mono text-xs uppercase tracking-[0.14em] text-gallery/50 sm:w-full sm:text-right">
+        <kbd class="text-gallery/80">[M]</kbd> map · <kbd class="text-gallery/80">[U]</kbd> upload · <kbd class="text-gallery/80">[D]</kbd> dark
       </p>
     </div>
   </footer>

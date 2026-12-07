@@ -89,6 +89,21 @@ export function coordsOf(loc: ReportLocation): { lat: number; lng: number } | nu
   return { lat, lng };
 }
 
+// Straight-line distance between two coordinates, in kilometres (haversine)
+export function distanceKm(
+  a: { lat: number; lng: number },
+  b: { lat: number; lng: number }
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
 // The address to look up on the map, or '' when it is too vague to place (a single name like
 // "Samana" matches towns in several states, and a wrong pin is worse than none)
 export function geocodeQuery(loc: ReportLocation): string {

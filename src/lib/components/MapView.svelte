@@ -159,10 +159,10 @@
 </script>
 
 <!-- isolate keeps Leaflet's high z-index values below the header and pop-up windows -->
-<div class="relative isolate h-full w-full overflow-hidden rounded-xl border border-ink/10">
+<div class="relative isolate h-full w-full overflow-hidden rounded-none border-2 border-ink/15">
   <div bind:this={mapContainer} class="h-full w-full" role="region" aria-label="Map of reported potholes"></div>
   {#if geocoding || pinCount === 0}
-    <p class="pointer-events-none absolute inset-x-3 bottom-8 z-[500] mx-auto max-w-sm rounded-full bg-card/95 px-4 py-2 text-center text-sm text-ink shadow-sm ring-1 ring-ink/10" role="status">
+    <p class="pointer-events-none absolute inset-x-3 bottom-8 z-[500] mx-auto max-w-sm rounded-none border-2 border-ink bg-card px-4 py-2 text-center text-sm text-ink shadow-sm ring-1 ring-ink/10" role="status">
       {geocoding ? 'Placing potholes on the map…' : 'None of these reports have a map location yet.'}
     </p>
   {/if}

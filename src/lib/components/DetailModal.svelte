@@ -24,7 +24,7 @@
   $: emailHref = authorityMailto(data, link);
   $: postHref = authorityPostUrl(data, link);
 
-  const controlClass = 'flex h-10 w-10 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign';
+  const controlClass = 'flex h-10 w-10 items-center justify-center rounded-none text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign';
 
   // Progressive image loading: start with 800px, load full-res on zoom
   let loadFullRes = false;
@@ -201,7 +201,7 @@
   <div
     class="flex w-full flex-col overflow-hidden bg-card text-ink {fullScreen
       ? 'h-full'
-      : 'max-h-[94vh] max-w-lg overflow-y-auto rounded-t-[28px] shadow-[0_32px_64px_-16px_rgb(0_0_0/0.45)] ring-1 ring-ink/5 sm:rounded-[28px] md:h-[min(42rem,92vh)] md:max-w-5xl md:flex-row md:overflow-hidden'}"
+      : 'max-h-[94vh] max-w-lg overflow-y-auto rounded-t-none shadow-[0_32px_64px_-16px_rgb(0_0_0/0.45)] ring-1 ring-ink/5 sm:rounded-none md:h-[min(42rem,92vh)] md:max-w-5xl md:flex-row md:overflow-hidden'}"
     role="dialog"
     aria-modal="true"
     aria-label="Pothole at {getDisplayLocation(data.location)}"
@@ -240,7 +240,7 @@
         />
       </div>
 
-      <div class="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-0.5 rounded-full bg-black/55 p-1 ring-1 ring-white/10 backdrop-blur-md">
+      <div class="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-0.5 rounded-none bg-black/55 p-1 ring-1 ring-white/10 backdrop-blur-md">
         <button type="button" on:click={() => handleZoom(0.5)} class={controlClass} aria-label="Zoom in" title="Zoom in"><ZoomIn size={18} /></button>
         <button type="button" on:click={() => handleZoom(-0.5)} class={controlClass} aria-label="Zoom out" title="Zoom out"><ZoomOut size={18} /></button>
         <button type="button" on:click={resetZoom} class={controlClass} aria-label="Reset zoom" title="Reset zoom"><RotateCcw size={18} /></button>
@@ -257,7 +257,7 @@
       <button
         type="button"
         on:click={fullScreen ? toggleFullScreen : onClose}
-        class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign {fullScreen ? '' : 'md:hidden'}"
+        class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-none bg-black/55 text-white ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign {fullScreen ? '' : 'md:hidden'}"
         aria-label={fullScreen ? 'Exit full screen' : 'Close'}
       >
         <X size={18} />
@@ -280,14 +280,14 @@
             type="button"
             on:click={onClose}
             aria-label="Close"
-            class="hidden h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-raised text-ink-2 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign md:flex"
+            class="hidden h-10 w-10 flex-shrink-0 items-center justify-center rounded-none bg-raised text-ink-2 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign md:flex"
           >
             <X size={18} />
           </button>
         </div>
 
         <dl class="mt-6 grid grid-cols-2 gap-2">
-          <div class="rounded-2xl bg-raised/60 p-4 ring-1 ring-ink/5">
+          <div class="rounded-none bg-raised/60 p-4 ring-1 ring-ink/5">
             <dt class="text-[13px] text-ink-3">Severity</dt>
             <dd class="mt-2.5">
               <span class="flex items-end gap-2.5">
@@ -296,7 +296,7 @@
               <span class="mt-2 block font-semibold">{sizeInfo.label}</span>
             </dd>
           </div>
-          <div class="rounded-2xl bg-raised/60 p-4 ring-1 ring-ink/5">
+          <div class="rounded-none bg-raised/60 p-4 ring-1 ring-ink/5">
             <dt class="text-[13px] text-ink-3">Reported</dt>
             <dd class="mt-2.5 flex h-[calc(100%-1.75rem)] flex-col justify-end">
               <CalendarDays size={22} strokeWidth={1.75} class="text-ink-3" aria-hidden="true" />
@@ -305,30 +305,30 @@
           </div>
         </dl>
 
-        <figure class="mt-2 rounded-2xl bg-sign/10 p-4">
+        <figure class="mt-2 rounded-none bg-sign/10 p-4">
           <figcaption class="text-[13px] font-semibold text-sign-ink">The verdict</figcaption>
           <p class="mt-1 text-[15px] leading-relaxed text-ink">{sizeInfo.note}</p>
         </figure>
 
         <!-- Tag the authority: a ready-written email, or a public post -->
-        <section class="mt-2 rounded-2xl p-4 ring-1 ring-ink/10" aria-labelledby="authority-heading">
-          <h3 id="authority-heading" class="text-[13px] font-semibold">Get it fixed</h3>
+        <section class="mt-2 border-2 border-ink bg-sign/10 p-4" aria-labelledby="authority-heading">
+          <h3 id="authority-heading" class="font-mono text-xs font-bold uppercase tracking-[0.14em] text-sign-ink">Get it fixed</h3>
           <p class="mt-1 text-sm leading-snug text-ink-2">Send your council a ready-written note with the photo, or call it out in public.</p>
           <div class="mt-3 flex flex-wrap gap-2">
             <a
               href={emailHref}
-              class="flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-ink px-4 text-sm font-semibold text-gallery transition-colors hover:bg-ink/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+              class="flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap border-2 border-ink bg-sign px-4 font-mono text-xs font-bold uppercase tracking-[0.08em] text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-card"
             >
-              <Mail size={16} aria-hidden="true" />
+              <Mail size={16} strokeWidth={2.5} aria-hidden="true" />
               Email the council
             </a>
             <a
               href={postHref}
               target="_blank"
               rel="noopener noreferrer"
-              class="flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-semibold ring-1 ring-ink/10 transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+              class="flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap border-2 border-ink bg-card px-4 font-mono text-xs font-bold uppercase tracking-[0.08em] text-ink transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
             >
-              <Megaphone size={16} aria-hidden="true" />
+              <Megaphone size={16} strokeWidth={2.5} aria-hidden="true" />
               Post on X
             </a>
           </div>
@@ -337,13 +337,13 @@
         <div class="mt-6 md:mt-auto md:pt-6">
           <p class="mb-3 text-center text-sm text-ink-2 tabular-nums">{formatHits(data.votes)}</p>
           <div class="flex gap-2">
-            <div class="min-w-0 flex-1 [&>button]:h-12 [&>button]:w-full">
+            <div class="min-w-0 flex-1 [&>button]:w-full">
               <UpvoteButton {onVote} {voted} votes={data.votes} {soundEnabled} />
             </div>
             <button
               type="button"
               on:click={handleShare}
-              class="flex h-12 flex-shrink-0 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold ring-1 ring-ink/10 transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+              class="flex h-12 flex-shrink-0 items-center justify-center gap-2 rounded-none px-5 text-sm font-semibold ring-1 ring-ink/10 transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
             >
               <Share2 size={16} aria-hidden="true" />
               <span aria-live="polite">{shareStatus || 'Share'}</span>

@@ -10,6 +10,6 @@
 
 <span class="flex items-end gap-[3px]" aria-hidden="true">
   {#each Array(8) as _, i}
-    <span class="{width} rounded-full {i < level ? 'bg-sign' : 'bg-ink/10'}" style="height: {base + i * step}px"></span>
+    <span class="{width} rounded-none {i < level ? 'bg-sign' : 'bg-ink/10'}" style="height: {base + i * step}px"></span>
   {/each}
 </span>

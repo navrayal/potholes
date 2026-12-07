@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   daysOnDisplay, formatAge, formatHits, imageAt, getSizeFromSeverity, getDisplayLocation, fullLocation,
-  coordsOf, geocodeQuery, geocodeFallbacks, stateOf, rankStates, loadVotedIds, shareUrl, authorityEmail, authorityMailto, authorityPostUrl,
+  coordsOf, distanceKm, geocodeQuery, geocodeFallbacks, stateOf, rankStates, loadVotedIds, shareUrl, authorityEmail, authorityMailto, authorityPostUrl,
   formatDate, type Report
 } from './stores';
 
@@ -273,5 +273,25 @@ describe('formatDate', () => {
   it('says Unknown for a missing or invalid date', () => {
     expect(formatDate('', NOW)).toBe('Unknown');
     expect(formatDate('not a date', NOW)).toBe('Unknown');
+  });
+});
+
+describe('distanceKm', () => {
+  it('returns 0 for the same point', () => {
+    const p = { lat: 19.076, lng: 72.8777 };
+    expect(distanceKm(p, p)).toBe(0);
+  });
+
+  it('measures a known short distance roughly', () => {
+    // Mumbai to Pune is about 120 km straight-line
+    const d = distanceKm({ lat: 19.076, lng: 72.8777 }, { lat: 18.5204, lng: 73.8567 });
+    expect(d).toBeGreaterThan(100);
+    expect(d).toBeLessThan(140);
+  });
+
+  it('is symmetric', () => {
+    const a = { lat: 12.9716, lng: 77.5946 };
+    const b = { lat: 13.0827, lng: 80.2707 };
+    expect(distanceKm(a, b)).toBeCloseTo(distanceKm(b, a), 6);
   });
 });
