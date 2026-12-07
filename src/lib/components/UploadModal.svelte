@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { fade } from 'svelte/transition';
+  import { fade, scale } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
   import { X, Loader2, LocateFixed, Check, Camera, MapPin, Send } from 'lucide-svelte';
   import DepthMeter from './DepthMeter.svelte';
   import { SIZES, getSizeFromSeverity, playPopSound, CLOUDINARY_CLOUD_NAME, SUPABASE_URL, SUPABASE_ANON_KEY, type Report } from '$lib/stores';
@@ -312,6 +313,7 @@
     role="dialog"
     aria-modal="true"
     aria-labelledby="upload-title"
+    transition:scale={{ start: 0.96, duration: 250, easing: cubicOut }}
   >
     <!-- Grab handle on phones -->
     <div class="flex justify-center pt-3 sm:hidden" aria-hidden="true">

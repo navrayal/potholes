@@ -4,7 +4,8 @@
   import DepthMeter from './DepthMeter.svelte';
   import { getSizeFromSeverity, getDisplayLocation, fullLocation, formatDate, formatHits, playPopSound, shareUrl, authorityMailto, authorityPostUrl, type Report } from '$lib/stores';
   import { spring } from 'svelte/motion';
-  import { fade } from 'svelte/transition';
+  import { fade, scale } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
 
   export let data: Report;
   export let onClose: () => void;
@@ -204,6 +205,7 @@
     role="dialog"
     aria-modal="true"
     aria-label="Pothole at {getDisplayLocation(data.location)}"
+    transition:scale={{ start: 0.96, duration: 250, easing: cubicOut }}
   >
     <!-- Image viewer -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

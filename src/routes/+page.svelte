@@ -1,13 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { browser } from '$app/environment';
-  import { Camera, LayoutGrid, Map as MapIcon, ArrowRight } from 'lucide-svelte';
+  import { Camera } from 'lucide-svelte';
   import ModeToggle from '$lib/components/ModeToggle.svelte';
-  import ReportCard from '$lib/components/ReportCard.svelte';
-  import PodiumCard from '$lib/components/PodiumCard.svelte';
+  import Hero from '$lib/components/Hero.svelte';
+  import HallOfFame from '$lib/components/HallOfFame.svelte';
+  import StateLeaderboard from '$lib/components/StateLeaderboard.svelte';
+  import CollectionSection from '$lib/components/CollectionSection.svelte';
   import UploadModal from '$lib/components/UploadModal.svelte';
   import DetailModal from '$lib/components/DetailModal.svelte';
-  import MapView from '$lib/components/MapView.svelte';
   import Toast from '$lib/components/Toast.svelte';
   import Logo from '$lib/components/Logo.svelte';
 
@@ -108,11 +109,10 @@
   $: totalHits = localReports.reduce((sum, r) => sum + (r.votes || 0), 0);
   // The three most hit potholes, shown fanned out in the hero
   $: podium = [...localReports].sort((a, b) => b.votes - a.votes).slice(0, 3);
-  const FAN = [
-    { x: '0%', r: '-2deg', z: 30 },
-    { x: '-44%', r: '-8deg', z: 20 },
-    { x: '44%', r: '7deg', z: 10 }
-  ];
+
+  // The phone's floating report button hides while the hero (with its own
+  // full-width CTA) is on screen, and slides in once it scrolls away
+  let heroVisible = true;
 
   // States ranked by hits, for the leaderboard
   $: states = rankStates(localReports).slice(0, 5);
@@ -460,12 +460,15 @@
     </div>
   </header>
 
-  <!-- Report button within thumb reach on phones -->
+  <!-- Report button within thumb reach on phones, hidden while the hero CTA is visible -->
   <button
     type="button"
     on:click={() => localShowUpload = true}
-    class="fixed inset-x-5 z-30 flex h-14 items-center justify-center gap-2 rounded-full bg-ink font-semibold text-gallery shadow-[0_12px_32px_-8px_rgb(var(--shadow)/0.5)] transition-transform active:scale-[0.98] sm:hidden"
+    class="fixed inset-x-5 z-30 flex h-14 items-center justify-center gap-2 rounded-full bg-ink font-semibold text-gallery shadow-[0_12px_32px_-8px_rgb(var(--shadow)/0.5)] transition-all duration-300 active:scale-[0.98] sm:hidden
+      {heroVisible ? 'pointer-events-none translate-y-4 opacity-0' : 'translate-y-0 opacity-100'}"
     style="bottom: calc(1rem + env(safe-area-inset-bottom));"
+    aria-hidden={heroVisible}
+    tabindex={heroVisible ? -1 : 0}
   >
     <Camera size={18} strokeWidth={2} aria-hidden="true" />
     Report a pothole
@@ -473,223 +476,45 @@
 
   <main class="flex-1 overflow-x-clip">
     <!-- Hero -->
-    <section class="mx-auto grid w-full max-w-6xl items-center gap-8 px-5 pb-20 pt-12 sm:px-8 sm:pt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-10 lg:pb-28">
-      <div>
-        <h1 class="font-display text-[2.75rem] font-bold leading-[1] tracking-[-0.035em] sm:text-[4.25rem]">
-          Every pothole deserves its moment of
-          <span class="relative inline-block">
-            fame
-            <svg class="absolute -bottom-2 left-0 h-3 w-full text-sign sm:-bottom-3 sm:h-4" viewBox="0 0 120 14" preserveAspectRatio="none" fill="none" aria-hidden="true">
-              <path d="M2 9C22 3 38 13 60 7S100 3 118 8" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
-            </svg>
-          </span>
-        </h1>
-        <p class="mt-7 max-w-md text-lg leading-relaxed text-ink-2">
-          Photograph the ones you keep hitting, rate how deep they go, and find out how many of your neighbours hit them too.
-        </p>
-        <div class="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
-          <button
-            type="button"
-            on:click={() => localShowUpload = true}
-            class="hidden h-12 items-center gap-2 rounded-full bg-ink px-6 font-semibold text-gallery transition-colors hover:bg-ink/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign focus-visible:ring-offset-2 sm:inline-flex"
-          >
-            <Camera size={18} strokeWidth={2} aria-hidden="true" />
-            Report a pothole
-          </button>
-          <a href="#collection" class="group inline-flex items-center gap-1.5 font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign">
-            Browse the potholes
-            <ArrowRight size={18} strokeWidth={2} class="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-          </a>
-        </div>
-        {#if !localLoading && localReports.length > 0}
-          <p class="mt-10 text-sm text-ink-3">
-            <span class="font-semibold tabular-nums text-ink">{totalHits.toLocaleString('en-IN')}</span> hits logged on
-            <span class="font-semibold tabular-nums text-ink">{exhibitCount}</span> {exhibitCount === '1' ? 'pothole' : 'potholes'} so far
-          </p>
-        {/if}
-      </div>
-
-      <!-- The three most hit potholes, fanned out like photos on a table -->
-      <div class="relative isolate mx-auto h-[300px] w-full max-w-[560px] sm:h-[460px]">
-        <div class="pointer-events-none absolute left-1/2 top-1/2 h-[130%] w-[130%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(var(--sign)/0.32),rgb(var(--sign)/0.1)_55%,transparent)] blur-2xl dark:bg-[radial-gradient(closest-side,rgb(var(--sign)/0.28),rgb(var(--sign)/0.08)_55%,transparent)]" aria-hidden="true"></div>
-        {#each podium.length ? podium : [null, null, null] as item, i}
-          {@const pose = FAN[i]}
-          <svelte:element
-            this={item ? 'button' : 'div'}
-            type={item ? 'button' : undefined}
-            on:click={() => item && (localSelectedPothole = item)}
-            role={item ? undefined : 'presentation'}
-            class="absolute left-1/2 top-1/2 w-[48%] max-w-[290px] sm:w-[56%] rounded-[20px] bg-card p-2 text-left shadow-[0_2px_4px_rgb(var(--shadow)/0.04),0_24px_48px_-16px_rgb(var(--shadow)/0.28)] ring-1 ring-ink/5 transition-transform duration-300 ease-out [transform:translate(-50%,-50%)_translateX(var(--x))_rotate(var(--r))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign
-              [z-index:var(--z)] {item ? 'hover:z-40 focus-visible:z-40 hover:[transform:translate(-50%,-50%)_translateX(var(--x))_rotate(var(--r))_scale(1.1)] focus-visible:[transform:translate(-50%,-50%)_translateX(var(--x))_rotate(var(--r))_scale(1.1)]' : 'motion-safe:animate-pulse'}"
-            style="--x: {pose.x}; --r: {pose.r}; --z: {pose.z};"
-          >
-            {#if item}
-              <div class="relative overflow-hidden rounded-[14px]">
-                <img src={imageAt(item.image_url, 580, 700)} alt="" class="aspect-[5/6] w-full bg-raised object-cover" />
-                <span class="absolute left-2.5 top-2.5 rounded-full bg-card/95 px-2.5 py-1 text-xs font-semibold text-ink shadow-sm">#{i + 1} most hit</span>
-              </div>
-              <span class="flex flex-col gap-0.5 px-2 pb-1.5 pt-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
-                <span class="truncate font-display text-base font-semibold sm:text-lg tracking-[-0.01em]">{getDisplayLocation(item.location)}</span>
-                <span class="flex-shrink-0 text-sm font-semibold tabular-nums text-sign-ink">{item.votes.toLocaleString('en-IN')} hits</span>
-              </span>
-            {:else}
-              <div class="aspect-[5/6] rounded-[14px] bg-raised"></div>
-              <div class="mx-2 mb-1.5 mt-3 h-5 w-2/3 rounded bg-raised"></div>
-            {/if}
-          </svelte:element>
-        {/each}
-      </div>
-    </section>
+    <Hero
+      {podium}
+      totalHits={totalHits}
+      {exhibitCount}
+      loading={localLoading}
+      onReport={() => localShowUpload = true}
+      onSelect={(d: Report) => localSelectedPothole = d}
+      onVisibleChange={(v: boolean) => heroVisible = v}
+    />
 
     <!-- Hall of Fame -->
     {#if awards.length > 0}
-      <section class="mx-auto w-full max-w-6xl px-5 sm:px-8" aria-labelledby="fame-heading">
-        <div class="grid gap-8 rounded-[28px] bg-card p-6 ring-1 ring-ink/5 sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:gap-14">
-          <div>
-            <h2 id="fame-heading" class="font-display text-4xl font-bold tracking-[-0.03em] sm:text-5xl">Hall of Fame</h2>
-            <p class="mt-3 max-w-xs text-ink-2">Awards nobody asked for, chosen fairly by the numbers</p>
-          </div>
-          <ol class="divide-y divide-ink/5">
-            {#each awards as award (award.kind)}
-              <li>
-                <PodiumCard kind={award.kind} data={award.data} onSelect={(d: Report) => localSelectedPothole = d} />
-              </li>
-            {/each}
-          </ol>
-        </div>
-      </section>
+      <HallOfFame {awards} onSelect={(d: Report) => localSelectedPothole = d} />
     {/if}
 
     <!-- State leaderboard -->
     {#if states.length >= 2}
-      <section class="mx-auto mt-5 w-full max-w-6xl px-5 sm:px-8" aria-labelledby="states-heading">
-        <div class="grid gap-8 rounded-[28px] bg-card p-6 ring-1 ring-ink/5 sm:p-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] lg:gap-14">
-          <div>
-            <h2 id="states-heading" class="font-display text-4xl font-bold tracking-[-0.03em] sm:text-5xl">Bumpiest states</h2>
-            <p class="mt-3 max-w-xs text-ink-2">Ranked by how many times people have hit their potholes</p>
-          </div>
-          <ol class="space-y-6 self-center">
-            {#each states as row, i (row.state)}
-              <li>
-                <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <span class="flex items-baseline gap-3">
-                    <span class="w-5 text-sm font-semibold tabular-nums text-ink-3">{i + 1}</span>
-                    <span class="font-display text-xl font-semibold tracking-[-0.015em]">{row.state}</span>
-                  </span>
-                  <span class="pl-8 text-sm tabular-nums text-ink-2 sm:pl-0">
-                    <span class="font-semibold text-ink">{row.hits.toLocaleString('en-IN')}</span> {row.hits === 1 ? 'hit' : 'hits'}
-                    · {row.potholes} {row.potholes === 1 ? 'pothole' : 'potholes'}
-                  </span>
-                </div>
-                <div class="ml-8 mt-2.5 h-2 overflow-hidden rounded-full bg-ink/5" aria-hidden="true">
-                  <div class="h-full rounded-full bg-sign" style="width: {Math.max(4, (row.hits / topStateHits) * 100)}%"></div>
-                </div>
-              </li>
-            {/each}
-          </ol>
-        </div>
-      </section>
+      <StateLeaderboard {states} {topStateHits} />
     {/if}
 
     <!-- All potholes -->
-    <section id="collection" class="scroll-mt-16" aria-labelledby="collection-heading">
-      <div class="mx-auto w-full max-w-6xl px-5 py-20 sm:px-8 sm:py-24">
-        <div class="flex flex-wrap items-end justify-between gap-6">
-          <div>
-            <h2 id="collection-heading" class="font-display text-4xl font-bold tracking-[-0.03em] sm:text-5xl">All potholes</h2>
-            <p class="mt-3 max-w-md text-ink-2">Every one was found the hard way, by someone driving over it</p>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            {#if !localShowMap}
-              <div class="flex flex-wrap rounded-full bg-raised p-1" role="group" aria-label="Sort potholes">
-                {#each sortOptions as option}
-                  <button
-                    type="button"
-                    on:click={() => sortBy = option.value}
-                    aria-pressed={sortBy === option.value}
-                    class="h-9 rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign
-                      {sortBy === option.value ? 'bg-card text-ink shadow-[0_1px_3px_rgb(var(--shadow)/0.12)]' : 'text-ink-2 hover:text-ink'}"
-                  >
-                    {option.label}
-                  </button>
-                {/each}
-              </div>
-            {/if}
-            <div class="flex rounded-full bg-raised p-1" role="group" aria-label="View">
-              {#each [{ map: false, label: 'Grid', icon: LayoutGrid }, { map: true, label: 'Map', icon: MapIcon }] as view}
-                <button
-                  type="button"
-                  on:click={() => localShowMap = view.map}
-                  aria-pressed={localShowMap === view.map}
-                  class="flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign
-                    {localShowMap === view.map ? 'bg-card text-ink shadow-[0_1px_3px_rgb(var(--shadow)/0.12)]' : 'text-ink-2 hover:text-ink'}"
-                >
-                  <svelte:component this={view.icon} size={16} strokeWidth={2} aria-hidden="true" />
-                  {view.label}
-                </button>
-              {/each}
-            </div>
-          </div>
-        </div>
-
-        <div class="mt-10">
-          {#if localShowMap}
-            <div class="h-[70vh] overflow-hidden rounded-[28px] ring-1 ring-ink/5">
-              <MapView reports={localReports} />
-            </div>
-          {:else if localLoading}
-            <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-5" role="status" aria-label="Loading potholes">
-              {#each Array(6) as _}
-                <div class="rounded-[20px] bg-card p-2 ring-1 ring-ink/5 motion-safe:animate-pulse">
-                  <div class="aspect-[4/3] rounded-[14px] bg-raised"></div>
-                  <div class="space-y-3 p-3">
-                    <div class="h-5 w-2/3 rounded bg-raised"></div>
-                    <div class="h-10 rounded bg-raised"></div>
-                  </div>
-                </div>
-              {/each}
-            </div>
-          {:else if localReports.length === 0}
-            <div class="rounded-[28px] border-2 border-dashed border-ink/10 px-6 py-20 text-center">
-              <h3 class="font-display text-3xl font-bold tracking-[-0.02em]">No potholes yet</h3>
-              <p class="mt-3 text-ink-2">Either the roads are perfect, or nobody has reported one yet</p>
-              <button
-                type="button"
-                on:click={() => localShowUpload = true}
-                class="mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-ink px-6 font-semibold text-gallery transition-colors hover:bg-ink/85"
-              >
-                <Camera size={18} strokeWidth={2} aria-hidden="true" />
-                Report the first one
-              </button>
-            </div>
-          {:else}
-            <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-5">
-              {#each visibleReports as p (p.id)}
-                <ReportCard
-                  data={p}
-                  onVote={() => handleVote(p.id)}
-                  voted={votedIds.has(String(p.id))}
-                  onSelect={(d: Report) => localSelectedPothole = d}
-                  soundEnabled={localSoundEnabled}
-                />
-              {/each}
-            </div>
-
-            {#if hasMore}
-              <div class="mt-14 text-center">
-                <button
-                  type="button"
-                  on:click={loadMore}
-                  class="h-12 rounded-full bg-card px-6 font-semibold ring-1 ring-ink/10 transition-colors hover:bg-raised"
-                >
-                  Show more <span class="font-normal text-ink-3 tabular-nums">({localReports.length - visibleCount} left)</span>
-                </button>
-              </div>
-            {/if}
-          {/if}
-        </div>
-      </div>
-    </section>
+    <CollectionSection
+      reports={visibleReports}
+      mapReports={localReports}
+      loading={localLoading}
+      showMap={localShowMap}
+      {sortBy}
+      {sortOptions}
+      {hasMore}
+      remaining={localReports.length - visibleCount}
+      {votedIds}
+      soundEnabled={localSoundEnabled}
+      onVote={(id: string | number) => handleVote(String(id))}
+      onSelect={(d: Report) => localSelectedPothole = d}
+      onReport={() => localShowUpload = true}
+      onLoadMore={loadMore}
+      onSortChange={(v: string) => sortBy = v as SortOption}
+      onToggleMap={(v: boolean) => localShowMap = v}
+    />
   </main>
 
   <!-- Extra bottom space on phones keeps the footer above the report button -->
