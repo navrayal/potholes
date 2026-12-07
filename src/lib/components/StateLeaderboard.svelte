@@ -22,7 +22,10 @@
         <li>
           <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <span class="flex items-baseline gap-3">
-              <span class="w-5 text-sm font-semibold tabular-nums text-ink-3">{i + 1}</span>
+              <span
+                class="flex h-7 w-7 flex-shrink-0 items-center justify-center self-center rounded-full text-sm font-bold tabular-nums {i < 3 ? 'bg-sign text-gallery' : 'bg-raised text-ink-2'}"
+                aria-hidden="true"
+              >{i + 1}</span>
               <span class="font-display text-xl font-semibold tracking-[-0.015em]">{row.state}</span>
             </span>
             <span class="pl-8 text-sm tabular-nums text-ink-2 sm:pl-0">
@@ -30,7 +33,7 @@
               · {row.potholes} {row.potholes === 1 ? 'pothole' : 'potholes'}
             </span>
           </div>
-          <div class="ml-8 mt-2.5 h-2 overflow-hidden rounded-full bg-ink/5" aria-hidden="true">
+          <div class="ml-10 mt-2.5 h-2 overflow-hidden rounded-full bg-ink/5" aria-hidden="true">
             <div
               class="stat-bar h-full rounded-full bg-sign"
               style="--w: {Math.max(4, (row.hits / topStateHits) * 100)}%; --bar-delay: {i * 90}ms;"

@@ -24,12 +24,16 @@
 </script>
 
 <article class="group relative flex items-center gap-4 py-4 sm:gap-5">
-  <div class="w-16 flex-shrink-0 overflow-hidden rounded-xl sm:w-20">
-    <ExhibitPhoto src={imageAt(data.image_url, 160, 160)} aspect="aspect-square" />
+  <div class="flex w-16 flex-shrink-0 flex-col items-center gap-1.5 sm:w-20">
+    <span class="flex h-9 w-9 items-center justify-center rounded-full bg-sign/15 text-sign-ink ring-1 ring-sign/25">
+      <svelte:component this={award.icon} size={16} strokeWidth={2} aria-hidden="true" />
+    </span>
+    <div class="w-full overflow-hidden rounded-xl">
+      <ExhibitPhoto src={imageAt(data.image_url, 160, 160)} aspect="aspect-square" />
+    </div>
   </div>
   <div class="min-w-0 flex-1">
-    <p class="flex items-center gap-1.5 text-[13px] font-medium text-sign-ink">
-      <svelte:component this={award.icon} size={14} strokeWidth={2} aria-hidden="true" />
+    <p class="text-[13px] font-medium text-sign-ink">
       {award.title}
     </p>
     <h3 class="mt-0.5 truncate font-display text-xl font-semibold tracking-[-0.015em]">

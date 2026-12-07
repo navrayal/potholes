@@ -4,6 +4,8 @@
   import { Camera } from 'lucide-svelte';
   import ModeToggle from '$lib/components/ModeToggle.svelte';
   import Hero from '$lib/components/Hero.svelte';
+  import Ticker from '$lib/components/Ticker.svelte';
+  import StatsBand from '$lib/components/StatsBand.svelte';
   import HallOfFame from '$lib/components/HallOfFame.svelte';
   import StateLeaderboard from '$lib/components/StateLeaderboard.svelte';
   import CollectionSection from '$lib/components/CollectionSection.svelte';
@@ -109,6 +111,15 @@
   $: totalHits = localReports.reduce((sum, r) => sum + (r.votes || 0), 0);
   // The three most hit potholes, shown fanned out in the hero
   $: podium = [...localReports].sort((a, b) => b.votes - a.votes).slice(0, 3);
+
+  // Ticker: the eight most-hit potholes
+  $: tickerItems = [...localReports]
+    .sort((a, b) => b.votes - a.votes)
+    .slice(0, 8)
+    .map((r) => ({ label: getDisplayLocation(r.location), hits: r.votes }));
+
+  // Deepest severity on display, for the stats band
+  $: deepestLabel = deepest ? getSizeFromSeverity(deepest.severity).label : '';
 
   // The phone's floating report button hides while the hero (with its own
   // full-width CTA) is on screen, and slides in once it scrolls away
@@ -485,6 +496,12 @@
       onSelect={(d: Report) => localSelectedPothole = d}
       onVisibleChange={(v: boolean) => heroVisible = v}
     />
+
+    <Ticker items={tickerItems} />
+
+    {#if !localLoading && localReports.length > 0}
+      <StatsBand potholes={exhibitCount} hits={totalHits} deepest={deepestLabel} bumpiestState={states[0]?.state ?? ''} />
+    {/if}
 
     <!-- Hall of Fame -->
     {#if awards.length > 0}
