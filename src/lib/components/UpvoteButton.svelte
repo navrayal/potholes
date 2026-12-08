@@ -30,7 +30,7 @@
   on:click={handleClick}
   aria-pressed={voted}
   aria-label={voted ? `You hit this, ${votes} so far` : `I hit this too, ${votes} so far`}
-  class="group/vote flex flex-shrink-0 items-center justify-center whitespace-nowrap border-2 font-mono font-bold uppercase tracking-[0.08em] transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign focus-visible:ring-offset-2
+  class="group/vote flex flex-shrink-0 items-center justify-center whitespace-nowrap border-2 font-mono font-bold transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign focus-visible:ring-offset-2
     {compact ? 'h-8 gap-1 px-2.5' : 'h-11 w-full gap-2 px-4'}
     {compact && !voted
       ? 'border-ink bg-sign text-ink hover:bg-ink hover:text-gallery'

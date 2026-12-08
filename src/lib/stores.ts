@@ -54,17 +54,32 @@ export function getSizeFromSeverity(sev: number) {
   return SIZES.find(s => s.level === Number(sev)) || SIZES[0];
 }
 
+// The short place name shown on a card: the first and last meaningful parts of the
+// address, with "India", state names, PIN codes and GPS text left out. When nothing
+// readable remains it falls back to the state, or "Somewhere on Earth".
 export function getDisplayLocation(loc: ReportLocation): string {
-  if (!loc) return 'Somewhere on Earth';
-  if (typeof loc === 'object' && !Array.isArray(loc)) {
-    return loc.name || 'Unknown Location';
+  const text = fullLocation(loc);
+  if (!text) return 'Somewhere on Earth';
+  let state: string | null = null;
+  const parts: string[] = [];
+  for (const raw of text.split(',')) {
+    const part = raw.trim().replace(/\s\d{6}$/, '').trim();
+    if (!part || /^\d+$/.test(part)) continue;
+    if (part.toLowerCase() === 'india') continue;
+    const named = STATES.find(s => s.toLowerCase() === part.toLowerCase());
+    if (named) {
+      state ??= named;
+      continue;
+    }
+    parts.push(part);
   }
-  if (typeof loc === 'string') {
-    if (loc === 'Unknown Location' || loc.startsWith('GPS:')) return 'Somewhere on Earth';
-    if (loc.includes(' (GPS:')) return loc.split(' (GPS:')[0];
-    return loc.split(',')[0].trim();
+  if (parts.length >= 2) {
+    const first = parts[0];
+    const last = parts[parts.length - 1];
+    return first.toLowerCase() === last.toLowerCase() ? first : `${first}, ${last}`;
   }
-  return 'Somewhere on Earth';
+  if (parts.length === 1) return state ? `${parts[0]}, ${state}` : parts[0];
+  return state ?? 'Somewhere on Earth';
 }
 
 // The whole address as typed or found, without any GPS suffix; empty when there is none
@@ -162,7 +177,8 @@ export function stateOf(loc: ReportLocation): string | null {
   return STATE_PATTERNS.find(s => s.pattern.test(text))?.name ?? null;
 }
 
-// States ranked by total hits, then by number of potholes; reports with no known state are left out
+// States ranked by total hits, then by number of potholes, then by name; states with
+// zero hits and reports with no known state are left out
 export function rankStates(list: Report[]): { state: string; potholes: number; hits: number }[] {
   const totals = new Map<string, { state: string; potholes: number; hits: number }>();
   for (const r of list) {
@@ -173,7 +189,38 @@ export function rankStates(list: Report[]): { state: string; potholes: number; h
     row.hits += Number(r.votes) || 0;
     totals.set(state, row);
   }
-  return [...totals.values()].sort((a, b) => b.hits - a.hits || b.potholes - a.potholes || a.state.localeCompare(b.state));
+  return [...totals.values()]
+    .filter(row => row.hits > 0)
+    .sort((a, b) => b.hits - a.hits || b.potholes - a.potholes || a.state.localeCompare(b.state));
+}
+
+// The gallery sort keys, as offered in the collection section
+export type ReportSort = 'recent' | 'votes' | 'severity' | 'oldest' | 'nearest';
+
+// A sorted copy of the list; the input is never mutated. 'votes' breaks ties by newer
+// first. 'nearest' without coordinates falls back to newest first, and reports with
+// no coordinates always sort last.
+export function sortReports(
+  list: Report[],
+  sortBy: ReportSort,
+  coords: { lat: number; lng: number } | null
+): Report[] {
+  const timeOf = (r: Report) => new Date(r.created_at).getTime();
+  return [...list].sort((a, b) => {
+    if (sortBy === 'votes') return b.votes - a.votes || timeOf(b) - timeOf(a);
+    if (sortBy === 'severity') return (b.severity || 0) - (a.severity || 0);
+    if (sortBy === 'oldest') return timeOf(a) - timeOf(b);
+    if (sortBy === 'nearest') {
+      if (!coords) return timeOf(b) - timeOf(a);
+      const da = coordsOf(a.location);
+      const db = coordsOf(b.location);
+      if (!da && !db) return 0;
+      if (!da) return 1;
+      if (!db) return -1;
+      return distanceKm(coords, da) - distanceKm(coords, db);
+    }
+    return timeOf(b) - timeOf(a);
+  });
 }
 
 // Pothole ids this browser has already voted for. Earlier versions kept a count per pothole
@@ -251,6 +298,12 @@ export function formatDate(dateStr: string, now: Date = new Date()): string {
   // The year only appears once it is not this year, e.g. "Feb 23" or "Feb 23, 2025"
   const sameYear = date.getFullYear() === now.getFullYear();
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: sameYear ? undefined : 'numeric' });
+}
+
+// Whether the visitor's system asks for reduced motion; false outside the browser
+export function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 // Audio

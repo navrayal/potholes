@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { browser } from '$app/environment';
   import { Camera } from 'lucide-svelte';
-  import ModeToggle from '$lib/components/ModeToggle.svelte';
+  import SiteHeader from '$lib/components/SiteHeader.svelte';
   import Hero from '$lib/components/Hero.svelte';
   import StatsBand from '$lib/components/StatsBand.svelte';
   import HallOfFame from '$lib/components/HallOfFame.svelte';
@@ -11,11 +11,12 @@
   import UploadModal from '$lib/components/UploadModal.svelte';
   import DetailModal from '$lib/components/DetailModal.svelte';
   import Toast from '$lib/components/Toast.svelte';
-  import Logo from '$lib/components/Logo.svelte';
 
   import {
-    SUPABASE_URL, SUPABASE_ANON_KEY, getDisplayLocation, getSizeFromSeverity, formatHits, imageAt, shareUrl, loadVotedIds, rankStates, coordsOf, distanceKm, type Report
+    SUPABASE_URL, SUPABASE_ANON_KEY, getDisplayLocation, getSizeFromSeverity, formatHits, imageAt, shareUrl, loadVotedIds, rankStates, sortReports, type Report
   } from '$lib/stores';
+  import { fetchAllReports, normalizeRow, sendVote } from '$lib/api';
+  import { darkMode, applyTheme } from '$lib/theme';
   import type { PageData } from './$types';
 
   // origin, plus the pothole a shared link points at (looked up in +page.ts)
@@ -36,16 +37,6 @@
   // Persisted preferences
   let localSoundEnabled = true;
 
-  // Light or dark theme; app.html applies the saved one before first paint
-  let isDark = false;
-
-  function setTheme(dark: boolean) {
-    isDark = dark;
-    document.documentElement.classList.toggle('dark', dark);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#12100e' : '#faf7f2');
-    localStorage.setItem('theme', dark ? 'dark' : 'light');
-  }
-  
   // State
   let localReports: Report[] = [];
   let localLoading = true;
@@ -54,7 +45,8 @@
   let localSelectedPothole: Report | null = null;
   
   // Load more / pagination
-  let visibleCount = 10;
+  // The gallery shows the first 9 (three full rows) until "View all" is pressed
+  let visibleCount = 9;
   let hasMore = false;
   
   // Vote tracking (prevent double voting)
@@ -82,7 +74,7 @@
     { value: 'nearest', label: 'Nearest' },
     { value: 'oldest', label: 'Longest on display' }
   ];
-  let sortBy: SortOption = 'recent';
+  let sortBy: SortOption = 'votes';
 
   // The user's position, for the "Nearest" sort
   let userCoords: { lat: number; lng: number } | null = null;
@@ -91,8 +83,8 @@
   function requestLocation() {
     if (locating || userCoords) return;
     if (!browser || !navigator.geolocation) {
-      showToast("Your browser can't share your location.", 'error');
-      sortBy = 'recent';
+      showToast('Location unavailable. Showing most hit instead.', 'error');
+      sortBy = 'votes';
       return;
     }
     locating = true;
@@ -103,20 +95,14 @@
       },
       () => {
         locating = false;
-        showToast('Location unavailable — showing newest instead.', 'error');
-        if (sortBy === 'nearest') sortBy = 'recent';
+        showToast('Location unavailable. Showing most hit instead.', 'error');
+        if (sortBy === 'nearest') sortBy = 'votes';
       },
       { timeout: 10000, maximumAge: 60000 }
     );
   }
 
 
-  // Analytics tracking
-  function trackEvent(event: string, data?: Record<string, any>) {
-    console.log(`[Analytics] ${event}`, data);
-    // Future: Send to analytics service
-  }
-  
   const timeOf = (r: Report) => new Date(r.created_at).getTime();
 
   // The report that wins a comparison; null when there are none
@@ -153,21 +139,7 @@
   $: exhibitCount = localReports.length >= 100 ? '100+' : String(localReports.length);
 
   // Sorted reports based on selected option
-  $: sortedReports = [...localReports].sort((a, b) => {
-    if (sortBy === 'votes') return b.votes - a.votes;
-    if (sortBy === 'severity') return (b.severity || 0) - (a.severity || 0);
-    if (sortBy === 'oldest') return timeOf(a) - timeOf(b);
-    if (sortBy === 'nearest') {
-      if (!userCoords) return timeOf(b) - timeOf(a);
-      const da = coordsOf(a.location);
-      const db = coordsOf(b.location);
-      if (!da && !db) return 0;
-      if (!da) return 1;
-      if (!db) return -1;
-      return distanceKm(userCoords, da) - distanceKm(userCoords, db);
-    }
-    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-  });
+  $: sortedReports = sortReports(localReports, sortBy, userCoords);
 
   // Ask for the user's position the first time they sort by distance
   $: if (sortBy === 'nearest' && !userCoords) requestLocation();
@@ -175,9 +147,15 @@
   $: visibleReports = sortedReports.slice(0, visibleCount);
   $: hasMore = sortedReports.length > visibleCount;
   
-  function loadMore() {
-    visibleCount += 10;
-    trackEvent('load_more', { count: visibleCount });
+  function showAll() {
+    visibleCount = Infinity;
+  }
+
+  // Remember the chosen sort; 'nearest' is never stored or restored, since
+  // restoring it would prompt for the location on page load
+  function handleSortChange(value: string) {
+    sortBy = value as SortOption;
+    if (browser && sortBy !== 'nearest') localStorage.setItem('gallerySort', sortBy);
   }
   
   // Keyboard shortcuts
@@ -189,13 +167,11 @@
       case 'm':
         if (!localShowUpload && !localSelectedPothole) {
           localShowMap = !localShowMap;
-          trackEvent('keyboard_shortcut', { key: 'm', action: 'toggle_map' });
         }
         break;
       case 'u':
         if (!localSelectedPothole) {
           localShowUpload = !localShowUpload;
-          trackEvent('keyboard_shortcut', { key: 'u', action: 'toggle_upload' });
         }
         break;
       case 'escape':
@@ -204,8 +180,7 @@
         break;
       case 'd':
         if (!localShowUpload && !localSelectedPothole) {
-          setTheme(!isDark);
-          trackEvent('keyboard_shortcut', { key: 'd', action: 'toggle_theme' });
+          applyTheme(!$darkMode);
         }
         break;
     }
@@ -239,12 +214,23 @@
     // Load preferences from localStorage
     if (browser) {
       const savedSound = localStorage.getItem('soundEnabled');
-      const savedSort = localStorage.getItem('sortBy') as SortOption;
-      
-      isDark = document.documentElement.classList.contains('dark');
+      const savedSort = localStorage.getItem('gallerySort');
+
       if (savedSound !== null) localSoundEnabled = savedSound === 'true';
-      if (sortOptions.some(o => o.value === savedSort)) sortBy = savedSort;
+      if (savedSort && savedSort !== 'nearest' && sortOptions.some(o => o.value === savedSort)) {
+        sortBy = savedSort as SortOption;
+      }
       votedIds = loadVotedIds(localStorage.getItem('votedIds'), localStorage.getItem('voteCounts'));
+
+      // Open the upload form straight from a shared report link, then drop
+      // the param so a refresh does not reopen it
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('report') === '1') {
+        localShowUpload = true;
+        params.delete('report');
+        const query = params.toString();
+        window.history.replaceState({}, '', window.location.pathname + (query ? `?${query}` : ''));
+      }
     }
     
     // Load cached reports first for instant display
@@ -286,15 +272,10 @@
             headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` }
           });
           if (res.ok) {
-            const data = await res.json();
-            if (data && data.length > 0) {
-              let item = data[0];
-              let loc = item.location;
-              try {
-                if (typeof loc === 'string' && loc.startsWith('{')) loc = JSON.parse(loc);
-              } catch (e) {}
-              found = { ...item, location: loc };
-              if (found && !localReports.some(r => r.id === (found as Report).id)) {
+            const rows = await res.json();
+            if (rows && rows.length > 0) {
+              found = normalizeRow(rows[0]);
+              if (!localReports.some(r => r.id === (found as Report).id)) {
                 localReports = [found, ...localReports];
               }
             }
@@ -322,13 +303,10 @@
           .channel('potholes-changes')
           .on('postgres_changes', { event: '*', schema: 'public', table: 'potholes' }, (payload: any) => {
             if (payload.eventType === 'INSERT') {
-              let loc = payload.new.location;
-              try { if (typeof loc === 'string' && loc.startsWith('{')) loc = JSON.parse(loc); } catch {}
-              const newReport = { ...payload.new, location: loc };
+              const newReport = normalizeRow(payload.new);
               if (!localReports.some(r => r.id === newReport.id)) {
                 localReports = [newReport, ...localReports];
                 showToast('New pothole reported!', 'info');
-                trackEvent('realtime_insert', { id: newReport.id });
               }
             } else if (payload.eventType === 'UPDATE') {
               localReports = localReports.map((r): Report => 
@@ -344,13 +322,7 @@
       }
     }
     
-    // Fallback polling removed to prevent overwriting optimistic updates
-    // const interval = setInterval(loadPotholes, 30000);
-    
-    trackEvent('page_view');
-    
     return () => {
-      // clearInterval(interval);
       if (realtimeChannel) realtimeChannel.unsubscribe();
     };
   });
@@ -358,9 +330,6 @@
   // Persist preferences
   $: if (browser) {
     localStorage.setItem('soundEnabled', String(localSoundEnabled));
-  }
-  $: if (browser) {
-    localStorage.setItem('sortBy', sortBy);
   }
   
   async function loadPotholes() {
@@ -370,36 +339,10 @@
     }
 
     try {
-      const [recentRes, topRes] = await Promise.all([
-        fetch(`${SUPABASE_URL}/rest/v1/potholes?select=id,location,votes,image_url,created_at,severity&order=created_at.desc&limit=100`, {
-          headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` }
-        }),
-        fetch(`${SUPABASE_URL}/rest/v1/potholes?select=id,location,votes,image_url,created_at,severity&order=votes.desc&limit=3`, {
-          headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` }
-        })
-      ]);
-      
-      if (recentRes.ok && topRes.ok) {
-        const recentData = await recentRes.json();
-        const topData = await topRes.json();
-        
-        const merged = [...recentData, ...topData];
-        const uniqueMap = new Map();
-        
-        merged.forEach((item: any) => {
-          let loc = item.location;
-          try {
-            if (typeof loc === 'string' && loc.startsWith('{')) loc = JSON.parse(loc);
-          } catch (e) {}
-          if (!uniqueMap.has(item.id)) {
-            uniqueMap.set(item.id, { ...item, location: loc });
-          }
-        });
-
-        localReports = Array.from(uniqueMap.values()).sort((a, b) => 
-          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        );
-        
+      const reports = await fetchAllReports();
+      // A failed request comes back empty; keep whatever the cache already showed
+      if (reports.length > 0) {
+        localReports = reports;
         // Cache for offline use
         cacheReports(localReports);
       }
@@ -439,18 +382,7 @@
     bumpVotes(id, 1);
 
     if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return;
-    let ok = false;
-    try {
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/vote-pothole`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ id })
-      });
-      ok = res.ok;
-    } catch {}
+    const ok = await sendVote(key);
 
     // The vote did not count, so undo it and let the person try again
     if (!ok) {
@@ -485,31 +417,13 @@
 </svelte:head>
 
 <div class="flex min-h-screen flex-col bg-gallery text-ink">
-  <header class="sticky top-0 z-30 border-b-2 border-ink bg-gallery/90 backdrop-blur-md">
-    <div class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
-      <a href="/" class="flex min-w-0 items-center gap-2.5">
-        <Logo size="28" className="flex-shrink-0" />
-        <span class="truncate font-display text-xl font-bold tracking-[-0.02em]">MarkMyPothole</span>
-      </a>
-      <div class="flex items-center gap-2">
-        <button
-          type="button"
-          on:click={() => localShowUpload = true}
-          class="hidden h-10 items-center gap-2 border-2 border-ink bg-sign px-4 font-mono text-xs font-bold uppercase tracking-[0.1em] text-ink shadow-[3px_3px_0_rgb(var(--ink))] transition-all active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none sm:flex"
-        >
-          <Camera size={16} strokeWidth={2.5} aria-hidden="true" />
-          Report a pothole
-        </button>
-        <ModeToggle dark={isDark} onToggle={() => setTheme(!isDark)} />
-      </div>
-    </div>
-  </header>
+  <SiteHeader onReport={() => localShowUpload = true} />
 
   <!-- Report button within thumb reach on phones, hidden while the hero CTA is visible -->
   <button
     type="button"
     on:click={() => localShowUpload = true}
-    class="fixed inset-x-5 z-30 flex h-14 items-center justify-center gap-2 border-2 border-ink bg-sign font-bold uppercase tracking-[0.08em] text-ink shadow-[0_6px_0_rgb(var(--ink))] transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] active:translate-y-[2px] active:shadow-none sm:hidden
+    class="fixed inset-x-5 z-30 flex h-14 items-center justify-center gap-2 border-2 border-ink bg-sign font-bold text-ink shadow-[0_6px_0_rgb(var(--ink))] transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] active:translate-y-[2px] active:shadow-none sm:hidden
       {heroVisible ? 'pointer-events-none translate-y-4 opacity-0' : 'translate-y-0 opacity-100'}"
     style="bottom: calc(1rem + env(safe-area-inset-bottom));"
     aria-hidden={heroVisible}
@@ -543,15 +457,15 @@
       {sortBy}
       {sortOptions}
       {hasMore}
-      remaining={localReports.length - visibleCount}
+      remaining={sortedReports.length - visibleReports.length}
       {votedIds}
       soundEnabled={localSoundEnabled}
       locating={sortBy === 'nearest' && !userCoords}
       onVote={(id: string | number) => handleVote(String(id))}
       onSelect={(d: Report) => localSelectedPothole = d}
       onReport={() => localShowUpload = true}
-      onLoadMore={loadMore}
-      onSortChange={(v: string) => sortBy = v as SortOption}
+      onShowAll={showAll}
+      onSortChange={handleSortChange}
       onToggleMap={(v: boolean) => localShowMap = v}
     />
 
@@ -570,7 +484,7 @@
   <footer class="border-t-2 border-ink bg-ink text-sm text-gallery/70">
     <div class="mx-auto flex w-full max-w-6xl flex-col gap-4 px-5 pb-28 pt-10 sm:flex-row sm:justify-between sm:px-8 sm:pb-10">
       <div>
-        <p class="font-display text-lg font-bold uppercase text-gallery">The potholes never close</p>
+        <p class="font-display text-lg font-bold text-gallery">The potholes never close</p>
         <p class="mt-1.5 max-w-lg">Run by residents, not by any government body. All content is crowdsourced. I take no responsibility for image accuracy, authenticity, or ownership.</p>
       </div>
       <p class="font-mono text-xs sm:text-right">
@@ -585,7 +499,7 @@
           {i > 0 ? ', ' : ''}<a href={tech.url} target="_blank" rel="noopener noreferrer" class="underline decoration-sign/60 underline-offset-2 hover:text-gallery">{tech.name}</a>
         {/each}
       </p>
-      <p class="font-mono text-xs uppercase tracking-[0.14em] text-gallery/50 sm:w-full sm:text-right">
+      <p class="font-mono text-xs text-gallery/50 sm:w-full sm:text-right">
         <kbd class="text-gallery/80">[M]</kbd> map · <kbd class="text-gallery/80">[U]</kbd> upload · <kbd class="text-gallery/80">[D]</kbd> dark
       </p>
     </div>

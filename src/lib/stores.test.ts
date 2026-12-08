@@ -1,8 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   daysOnDisplay, formatAge, formatHits, imageAt, getSizeFromSeverity, getDisplayLocation, fullLocation,
   coordsOf, distanceKm, geocodeQuery, geocodeFallbacks, stateOf, rankStates, loadVotedIds, shareUrl, authorityEmail, authorityMailto, authorityPostUrl,
-  formatDate, type Report
+  formatDate, prefersReducedMotion, sortReports, type Report
 } from './stores';
 
 const NOW = new Date('2026-11-30T12:00:00Z');
@@ -75,19 +75,40 @@ describe('getSizeFromSeverity', () => {
 });
 
 describe('getDisplayLocation', () => {
-  it('shortens an address to its first part', () => {
-    expect(getDisplayLocation('Goregaon, Mumbai, Maharashtra')).toBe('Goregaon');
-    expect(getDisplayLocation('Samana ')).toBe('Samana');
+  it('keeps the first and last meaningful parts of an address', () => {
+    expect(getDisplayLocation('Virbhadra, Malviya Nagar, Rishikesh, Uttarakhand, India')).toBe('Virbhadra, Rishikesh');
+    expect(getDisplayLocation('Tanji Nagar, Kurar Village, Malad East Mumbai, Maharashtra')).toBe('Tanji Nagar, Malad East Mumbai');
+    expect(getDisplayLocation('Goregaon, Mumbai, Maharashtra 400063, India')).toBe('Goregaon, Mumbai');
   });
-  it('uses the name of a stored location', () => {
+  it('adds the state back when only one part is left', () => {
+    expect(getDisplayLocation('Dwarahat, Uttarakhand 263653')).toBe('Dwarahat, Uttarakhand');
+    expect(getDisplayLocation({ lat: 1, lng: 2, name: 'Dehradun, Uttarakhand' })).toBe('Dehradun, Uttarakhand');
+  });
+  it('returns a single part as it is, keeping the casing the user typed', () => {
+    expect(getDisplayLocation('Samana ')).toBe('Samana');
     expect(getDisplayLocation({ lat: 1, lng: 2, name: 'Andheri' })).toBe('Andheri');
-    expect(getDisplayLocation({ lat: 1, lng: 2 })).toBe('Unknown Location');
+    expect(getDisplayLocation('dwarahat, uttarakhand')).toBe('dwarahat, Uttarakhand');
+  });
+  it('returns a lone state name, or just the first part when both ends match', () => {
+    expect(getDisplayLocation('Goa')).toBe('Goa');
+    expect(getDisplayLocation('Delhi, Delhi')).toBe('Delhi');
+    expect(getDisplayLocation('Mumbai, Maharashtra, Mumbai')).toBe('Mumbai');
+  });
+  it('ignores "India" in any case', () => {
+    expect(getDisplayLocation('Mumbai, INDIA')).toBe('Mumbai');
+    expect(getDisplayLocation('Pune, india')).toBe('Pune');
   });
   it('drops GPS text', () => {
+    expect(getDisplayLocation('Andheri, Mumbai (GPS: 19.1, 72.8)')).toBe('Andheri, Mumbai');
     expect(getDisplayLocation('Andheri East (GPS: 19.1, 72.8)')).toBe('Andheri East');
     expect(getDisplayLocation('GPS: 19.1, 72.8')).toBe('Somewhere on Earth');
   });
-  it('handles a missing location', () => {
+  it('falls back to Somewhere on Earth when nothing readable is left', () => {
+    expect(getDisplayLocation('India')).toBe('Somewhere on Earth');
+    expect(getDisplayLocation('400063')).toBe('Somewhere on Earth');
+    expect(getDisplayLocation(' , ')).toBe('Somewhere on Earth');
+    expect(getDisplayLocation('Unknown Location')).toBe('Somewhere on Earth');
+    expect(getDisplayLocation({ lat: 1, lng: 2 })).toBe('Somewhere on Earth');
     expect(getDisplayLocation(null)).toBe('Somewhere on Earth');
     expect(getDisplayLocation('')).toBe('Somewhere on Earth');
   });
@@ -206,8 +227,99 @@ describe('rankStates', () => {
     ];
     expect(rankStates(list).map(r => r.state)).toEqual(['Kerala', 'Goa']);
   });
+  it('breaks remaining ties by state name', () => {
+    const list = [
+      report({ id: '1', location: 'A, Kerala', votes: 10 }),
+      report({ id: '2', location: 'B, Goa', votes: 10 })
+    ];
+    expect(rankStates(list).map(r => r.state)).toEqual(['Goa', 'Kerala']);
+  });
+  it('leaves out states with zero hits', () => {
+    const list = [
+      report({ id: '1', location: 'A, Goa', votes: 5 }),
+      report({ id: '2', location: 'B, Kerala', votes: 0 }),
+      report({ id: '3', location: 'C, Kerala', votes: 0 })
+    ];
+    expect(rankStates(list)).toEqual([{ state: 'Goa', potholes: 1, hits: 5 }]);
+  });
   it('is empty with no reports', () => {
     expect(rankStates([])).toEqual([]);
+  });
+  it('is empty when every state has zero hits', () => {
+    const list = [
+      report({ id: '1', location: 'A, Goa', votes: 0 }),
+      report({ id: '2', location: 'B, Kerala', votes: 0 })
+    ];
+    expect(rankStates(list)).toEqual([]);
+  });
+});
+
+describe('prefersReducedMotion', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  it('is true when the system asks for reduced motion', () => {
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) });
+    expect(prefersReducedMotion()).toBe(true);
+  });
+  it('is false when the system does not ask for it', () => {
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+    expect(prefersReducedMotion()).toBe(false);
+  });
+  it('is false without a window or without matchMedia', () => {
+    vi.stubGlobal('window', undefined);
+    expect(prefersReducedMotion()).toBe(false);
+    vi.stubGlobal('window', {});
+    expect(prefersReducedMotion()).toBe(false);
+  });
+});
+
+describe('sortReports', () => {
+  const mumbai = { lat: 19.076, lng: 72.8777 };
+  it('sorts by most hits first and breaks ties by newer first', () => {
+    const list = [
+      report({ id: '1', votes: 5, created_at: daysAgo(10) }),
+      report({ id: '2', votes: 9, created_at: daysAgo(5) }),
+      report({ id: '3', votes: 9, created_at: daysAgo(2) }),
+      report({ id: '4', votes: 1, created_at: daysAgo(1) })
+    ];
+    expect(sortReports(list, 'votes', null).map(r => r.id)).toEqual(['3', '2', '1', '4']);
+  });
+  it('sorts newest first by default', () => {
+    const list = [
+      report({ id: '1', created_at: daysAgo(10) }),
+      report({ id: '2', created_at: daysAgo(2) })
+    ];
+    expect(sortReports(list, 'recent', null).map(r => r.id)).toEqual(['2', '1']);
+  });
+  it('returns an empty list as it is', () => {
+    expect(sortReports([], 'votes', null)).toEqual([]);
+  });
+  it('falls back to newest first for nearest without coordinates', () => {
+    const list = [
+      report({ id: '1', created_at: daysAgo(10), location: { lat: 19.1, lng: 72.8 } }),
+      report({ id: '2', created_at: daysAgo(2), location: { lat: 28.6, lng: 77.2 } })
+    ];
+    expect(sortReports(list, 'nearest', null).map(r => r.id)).toEqual(['2', '1']);
+  });
+  it('sorts by distance and puts reports without coordinates last', () => {
+    const list = [
+      report({ id: 'far', location: { lat: 28.6, lng: 77.2 } }),
+      report({ id: 'none', location: 'Goregaon, Mumbai' }),
+      report({ id: 'near', location: { lat: 19.2, lng: 72.9 } })
+    ];
+    expect(sortReports(list, 'nearest', mumbai).map(r => r.id)).toEqual(['near', 'far', 'none']);
+  });
+  it('returns a new array and does not mutate the input', () => {
+    const list = [
+      report({ id: '1', votes: 1 }),
+      report({ id: '2', votes: 9 })
+    ];
+    const before = [...list];
+    const sorted = sortReports(list, 'votes', null);
+    expect(sorted).not.toBe(list);
+    expect(sorted.map(r => r.id)).toEqual(['2', '1']);
+    expect(list).toEqual(before);
   });
 });
 
@@ -235,7 +347,7 @@ describe('authority messages', () => {
 
   it('writes a subject and body with the place, severity, hits, age and link', () => {
     const { subject, body } = authorityEmail(report(), link, NOW);
-    expect(subject).toBe('Pothole at Goregaon: 79 people have reported hitting it');
+    expect(subject).toBe('Pothole at Goregaon, Mumbai: 79 people have reported hitting it');
     expect(body).toContain('There is a pothole at Goregaon, Mumbai, Maharashtra 400063, India.');
     expect(body).toContain('moderate (2 of 8)');
     expect(body).toContain('It was reported 280 days ago.');
@@ -265,7 +377,7 @@ describe('authority messages', () => {
   it('builds a post link with the text and the pothole link', () => {
     const url = new URL(authorityPostUrl(report(), link));
     expect(url.origin).toBe('https://x.com');
-    expect(url.searchParams.get('text')).toBe('79 people have hit this pothole at Goregaon. Still waiting for a fix. #potholes');
+    expect(url.searchParams.get('text')).toBe('79 people have hit this pothole at Goregaon, Mumbai. Still waiting for a fix. #potholes');
     expect(url.searchParams.get('url')).toBe(link);
   });
 });

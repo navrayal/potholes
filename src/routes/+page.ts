@@ -1,5 +1,7 @@
 import type { PageLoad } from './$types';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, type Report } from '$lib/stores';
+
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '$lib/stores';
+import { normalizeRow } from '$lib/api';
 
 // For a shared link (?pothole=id), look the pothole up before the page is sent,
 // so link previews on WhatsApp, X and others show its photo
@@ -16,11 +18,7 @@ export const load: PageLoad = async ({ url, fetch }) => {
     if (!res.ok) return { origin, shared: null };
     const [row] = await res.json();
     if (!row) return { origin, shared: null };
-    let location = row.location;
-    try {
-      if (typeof location === 'string' && location.startsWith('{')) location = JSON.parse(location);
-    } catch {}
-    return { origin, shared: { ...row, location } as Report };
+    return { origin, shared: normalizeRow(row) };
   } catch {
     return { origin, shared: null };
   }

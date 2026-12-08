@@ -15,7 +15,7 @@
     <p class="mt-4 text-ink-2">{$page.error?.message ?? 'An unknown error occurred.'}</p>
     <a
       href="/"
-      class="mt-8 inline-flex h-12 items-center justify-center gap-2 border-2 border-ink bg-sign px-5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))]"
+      class="mt-8 inline-flex h-12 items-center justify-center gap-2 border-2 border-ink bg-sign px-5 font-mono text-xs font-bold text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))]"
     >
       Back to the gallery
     </a>

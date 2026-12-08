@@ -3,7 +3,7 @@
   import { tweened } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
   import { Camera, ArrowRight, Sparkle } from 'lucide-svelte';
-  import { imageAt, getDisplayLocation, getSizeFromSeverity, daysOnDisplay, type Report } from '$lib/stores';
+  import { imageAt, getDisplayLocation, getSizeFromSeverity, daysOnDisplay, prefersReducedMotion, type Report } from '$lib/stores';
   import Plaque from './Plaque.svelte';
 
   export let podium: Report[] = [];
@@ -16,9 +16,9 @@
   // floating report button only appears once the hero CTA has scrolled away
   export let onVisibleChange: (visible: boolean) => void = () => {};
 
-  // The hits stat counts up from zero on first paint
+  // The hits stat counts up from zero on first paint (instantly under reduced motion)
   const hitsShown = tweened(0, { duration: 1200, easing: cubicOut });
-  $: hitsShown.set(totalHits);
+  $: hitsShown.set(totalHits, { duration: prefersReducedMotion() ? 0 : 1200 });
 
   // Featured tile is #1; #2 and #3 sit beside it
   $: featured = podium[0] ?? null;
@@ -56,19 +56,20 @@
         <button
           type="button"
           on:click={onReport}
-          class="inline-flex h-12 w-full items-center justify-center gap-2 border-2 border-ink bg-sign px-6 font-bold uppercase tracking-[0.06em] text-ink shadow-[5px_5px_0_rgb(var(--ink))] transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none sm:w-auto"
+          class="inline-flex h-12 w-full items-center justify-center gap-2 border-2 border-ink bg-sign px-6 font-bold text-ink shadow-[5px_5px_0_rgb(var(--ink))] transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none sm:w-auto"
         >
           <Camera size={18} strokeWidth={2.5} aria-hidden="true" />
           Report a pothole
         </button>
-        <a href="#collection" class="group inline-flex h-12 items-center justify-center gap-1.5 font-mono text-sm font-bold uppercase tracking-[0.12em] text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign">
+        <a href="#collection" class="group inline-flex h-12 items-center justify-center gap-1.5 font-mono text-sm font-bold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign">
           Browse the potholes
           <ArrowRight size={18} strokeWidth={2.5} class="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
         </a>
       </div>
       {#if !loading && totalHits > 0}
         <p class="mt-10 font-mono text-sm text-ink-3">
-          <span class="font-bold tabular-nums text-ink">{Math.round($hitsShown).toLocaleString('en-IN')}</span> hits logged on
+          <span class="font-bold tabular-nums text-ink" aria-hidden="true">{Math.round($hitsShown).toLocaleString('en-IN')}</span>
+          <span class="sr-only">{totalHits.toLocaleString('en-IN')}</span> hits logged on
           <span class="font-bold tabular-nums text-ink">{exhibitCount}</span> {exhibitCount === '1' ? 'pothole' : 'potholes'} so far
         </p>
       {/if}
@@ -85,8 +86,8 @@
             on:click={() => onSelect(featured)}
             class="group relative border-2 border-ink bg-card text-left shadow-[8px_8px_0_rgb(var(--sign))] transition-transform duration-200 ease-out active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign hover:-translate-y-1 lg:min-h-0 lg:flex lg:flex-1 lg:flex-col"
           >
-            <span class="absolute left-0 top-0 z-10 bg-sign px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-ink">#1 most hit</span>
-            <div class="photo-frame aspect-[10/7] w-full lg:aspect-auto lg:min-h-0 lg:flex-1">
+            <span class="absolute left-0 top-0 z-10 bg-sign px-3 py-1.5 font-mono text-xs font-bold text-ink">#1 most hit</span>
+            <div class="aspect-[10/7] w-full lg:aspect-auto lg:min-h-0 lg:flex-1">
               <img src={imageAt(featured.image_url, 800, 560)} alt="" class="h-full w-full bg-raised object-cover" />
             </div>
             <Plaque
@@ -119,14 +120,14 @@
               class="group relative block w-full border-2 border-ink/15 bg-card text-left transition-[border-color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign {item ? 'hover:border-ink hover:-translate-y-0.5 active:translate-y-0' : 'border-ink/10 motion-safe:animate-pulse'}"
             >
               {#if item}
-                <div class="photo-frame">
+                <div>
                   <img src={imageAt(item.image_url, 400, 300)} alt="" class="block h-36 w-full object-cover sm:h-44" />
                 </div>
                 <span class="block bg-ink px-3 py-2">
                   <span class="block truncate font-display text-xs font-bold text-gallery">{getDisplayLocation(item.location)}</span>
                   <span class="block font-mono text-[10px] font-bold tabular-nums text-sign">{item.votes.toLocaleString('en-IN')} hits</span>
                 </span>
-                <span class="absolute left-3 top-3 z-10 bg-ink px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-gallery">#{i + 2}</span>
+                <span class="absolute left-3 top-3 z-10 bg-ink px-2 py-1 font-mono text-xs font-bold text-gallery">#{i + 2}</span>
               {:else}
                 <div class="shimmer h-40 w-full bg-raised"></div>
                 <div class="space-y-1.5 px-3 py-2">

@@ -1,22 +1,10 @@
 <script lang="ts">
-  import { tweened } from 'svelte/motion';
-  import { cubicOut } from 'svelte/easing';
-
   export let value: number;
   export let fontSize: number = 11;
 
   const height = fontSize + 4;
 
-  // Tweened store for smooth animation
-  const animatedValue = tweened(value, {
-    duration: 0,
-    easing: cubicOut
-  });
-
-  // Update when value changes
-  $: animatedValue.set(value);
-
-  // Places based on TARGET value (not animated), so structure doesn't flicker
+  // Places based on TARGET value, so structure doesn't flicker
   $: places = getPlaces(value);
 
   function getPlaces(val: number): number[] {
@@ -38,17 +26,20 @@
   class="inline-flex items-center" 
   style="font-size: {fontSize}px; line-height: 1; font-variant-numeric: tabular-nums;"
 >
-  {#each places as place (place)}
-    <span 
-      class="relative inline-flex overflow-hidden items-center justify-center" 
-      style="height: {height}px; width: 0.6em;"
-    >
-      {#each [0,1,2,3,4,5,6,7,8,9] as num}
-        <span 
-          class="absolute flex items-center justify-center font-bold w-full"
-          style="height: {height}px; transform: translateY({getY($animatedValue, place, num)}px); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);"
-        >{num}</span>
-      {/each}
-    </span>
-  {/each}
+  <span aria-hidden="true" class="inline-flex select-none items-center">
+    {#each places as place (place)}
+      <span 
+        class="relative inline-flex overflow-hidden items-center justify-center" 
+        style="height: {height}px; width: 0.6em;"
+      >
+        {#each [0,1,2,3,4,5,6,7,8,9] as num}
+          <span 
+            class="absolute flex items-center justify-center font-bold w-full transition-transform duration-300 motion-reduce:transition-none"
+            style="height: {height}px; transform: translateY({getY(value, place, num)}px);"
+          >{num}</span>
+        {/each}
+      </span>
+    {/each}
+  </span>
+  <span class="sr-only">{value.toLocaleString('en-IN')}</span>
 </span>
