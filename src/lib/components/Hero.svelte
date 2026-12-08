@@ -2,8 +2,9 @@
   import { onMount } from 'svelte';
   import { tweened } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
-  import { Camera, ArrowRight } from 'lucide-svelte';
-  import { imageAt, getDisplayLocation, type Report } from '$lib/stores';
+  import { Camera, ArrowRight, Sparkle } from 'lucide-svelte';
+  import { imageAt, getDisplayLocation, getSizeFromSeverity, daysOnDisplay, type Report } from '$lib/stores';
+  import Plaque from './Plaque.svelte';
 
   export let podium: Report[] = [];
   export let totalHits = 0;
@@ -36,12 +37,17 @@
 </script>
 
 <section bind:this={section} class="border-b-2 border-ink/10">
-  <div class="mx-auto grid w-full max-w-6xl items-center gap-10 px-5 pb-14 pt-12 sm:px-8 sm:pt-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-12 lg:pb-20">
+  <div class="mx-auto grid w-full max-w-6xl items-start gap-10 px-5 pb-14 pt-10 sm:px-8 sm:pt-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-12 lg:pb-20">
     <div>
       <p class="font-mono text-xs font-bold uppercase tracking-[0.3em] text-sign-ink">A crowdsourced gallery</p>
-      <h1 class="mt-4 font-display text-[clamp(2.5rem,5.5vw,4.5rem)] font-bold leading-[1.04] tracking-[-0.025em]">
+      <h1 class="mt-4 font-display text-[clamp(2.6rem,6vw,5rem)] font-bold leading-[1.02] tracking-[-0.025em]">
         Every pothole deserves its moment of
-        <span class="inline-block bg-sign px-2.5 pb-0.5 text-ink shadow-[4px_4px_0_rgb(var(--ink))]">fame</span>
+        <span class="relative inline-block">
+          <span class="fame-plate relative inline-block -rotate-1 overflow-hidden border-2 border-ink bg-sign px-3 pb-1 text-ink shadow-[5px_5px_0_rgb(var(--ink))]">fame
+            <span class="fame-flash pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 bg-white/60" aria-hidden="true"></span>
+          </span>
+          <Sparkle size={18} strokeWidth={2} class="fame-star absolute -right-3 -top-3 text-sign" fill="currentColor" aria-hidden="true" />
+        </span>
       </h1>
       <p class="mt-7 max-w-md text-lg leading-relaxed text-ink-2">
         Photograph the ones you keep hitting, rate how deep they go, and find out how many of your neighbours hit them too.
@@ -72,6 +78,8 @@
     <div class="fan-enter" style="animation-delay: 200ms;">
       <div class="grid grid-cols-3 grid-rows-[1.4fr_1fr] gap-3 sm:gap-4">
         {#if featured}
+          {@const sizeInfo = getSizeFromSeverity(featured.severity)}
+          {@const days = daysOnDisplay(featured.created_at)}
           <button
             type="button"
             on:click={() => onSelect(featured)}
@@ -79,10 +87,15 @@
           >
             <span class="absolute left-0 top-0 z-10 bg-sign px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-ink">#1 most hit</span>
             <img src={imageAt(featured.image_url, 800, 560)} alt="" class="aspect-[10/7] w-full bg-raised object-cover" />
-            <span class="absolute inset-x-0 bottom-0 flex items-baseline justify-between gap-3 bg-ink/85 px-4 py-3 backdrop-blur-[2px]">
-              <span class="min-w-0 truncate font-display text-base font-bold uppercase tracking-[-0.01em] text-gallery sm:text-lg">{getDisplayLocation(featured.location)}</span>
-              <span class="flex-shrink-0 font-mono text-sm font-bold tabular-nums text-sign">{featured.votes.toLocaleString('en-IN')} hits</span>
-            </span>
+            <Plaque
+              code="Exhibit Nº {featured.id}"
+              lines={[
+                getDisplayLocation(featured.location),
+                `Depth ${sizeInfo.level}/8 · ${sizeInfo.label}`,
+                `${featured.votes.toLocaleString('en-IN')} hits`,
+                days !== null ? `${days.toLocaleString('en-IN')} ${days === 1 ? 'day' : 'days'} on display` : ''
+              ]}
+            />
           </button>
         {:else}
           <div class="col-span-3 border-2 border-ink/15 motion-safe:animate-pulse" role="presentation">

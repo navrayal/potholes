@@ -2,7 +2,8 @@
   import { X, ZoomIn, ZoomOut, RotateCcw, Maximize, Minimize, Share2, MapPin, CalendarDays, Mail, Megaphone } from 'lucide-svelte';
   import UpvoteButton from './UpvoteButton.svelte';
   import DepthMeter from './DepthMeter.svelte';
-  import { getSizeFromSeverity, getDisplayLocation, fullLocation, formatDate, formatHits, playPopSound, shareUrl, authorityMailto, authorityPostUrl, type Report } from '$lib/stores';
+  import { getSizeFromSeverity, getDisplayLocation, fullLocation, formatDate, formatHits, playPopSound, shareUrl, authorityMailto, authorityPostUrl, daysOnDisplay, type Report } from '$lib/stores';
+  import Plaque from './Plaque.svelte';
   import { spring } from 'svelte/motion';
   import { fade, scale } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
@@ -14,6 +15,7 @@
   export let soundEnabled: boolean;
 
   $: sizeInfo = getSizeFromSeverity(data.severity);
+  $: days = daysOnDisplay(data.created_at);
   // The full address, shown when it says more than the short place name
   $: fullAddress = fullLocation(data.location) === getDisplayLocation(data.location) ? '' : fullLocation(data.location);
 
@@ -304,6 +306,16 @@
             </dd>
           </div>
         </dl>
+
+        <div class="mt-2">
+          <Plaque
+            code="Exhibit Nº {data.id}"
+            lines={[
+              formatHits(data.votes),
+              days !== null ? `${days.toLocaleString('en-IN')} ${days === 1 ? 'day' : 'days'} on display` : ''
+            ]}
+          />
+        </div>
 
         <figure class="mt-2 rounded-none bg-sign/10 p-4">
           <figcaption class="text-[13px] font-semibold text-sign-ink">The verdict</figcaption>

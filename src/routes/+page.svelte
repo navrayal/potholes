@@ -140,6 +140,7 @@
 
   // Deepest severity on display, for the stats band
   $: deepestLabel = deepest ? getSizeFromSeverity(deepest.severity).label : '';
+  $: deepestLevel = deepest ? getSizeFromSeverity(deepest.severity).level : 0;
 
   // The phone's floating report button hides while the hero (with its own
   // full-width CTA) is on screen, and slides in once it scrolls away
@@ -517,6 +518,7 @@
   </button>
 
   <main class="flex-1 overflow-x-clip">
+
     <!-- Hero -->
     <Hero
       {podium}
@@ -528,7 +530,7 @@
       onVisibleChange={(v: boolean) => heroVisible = v}
     />
 
-    <StatsBand potholes={exhibitCount} hits={totalHits} deepest={deepestLabel} bumpiestState={states[0]?.state ?? ''} />
+    <StatsBand potholes={exhibitCount} hits={totalHits} deepest={deepestLabel} {deepestLevel} bumpiestState={states[0]?.state ?? ''} />
 
     <!-- All potholes -->
     <CollectionSection
