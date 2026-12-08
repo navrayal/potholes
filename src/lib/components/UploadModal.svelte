@@ -423,7 +423,7 @@
         <!-- 1. Photo -->
         <section>
           <h3 class="mb-3 flex items-center gap-2.5 text-[15px] font-semibold">
-            <span class="flex h-6 w-6 items-center justify-center rounded-none text-xs font-bold {isPothole ? 'bg-emerald-500 text-white' : 'bg-ink text-gallery'}">
+            <span class="flex h-6 w-6 items-center justify-center rounded-none text-sm font-bold {isPothole ? 'bg-emerald-500 text-white' : 'bg-ink text-gallery'}">
               {#if isPothole}<Check size={14} strokeWidth={3} aria-hidden="true" />{:else}1{/if}
             </span>
             Add a photo
@@ -478,7 +478,7 @@
         <!-- 2. Location -->
         <section>
           <h3 class="mb-3 flex items-center gap-2.5 text-[15px] font-semibold">
-            <span class="flex h-6 w-6 items-center justify-center rounded-none text-xs font-bold {location ? 'bg-emerald-500 text-white' : 'bg-ink text-gallery'}">
+            <span class="flex h-6 w-6 items-center justify-center rounded-none text-sm font-bold {location ? 'bg-emerald-500 text-white' : 'bg-ink text-gallery'}">
               {#if location}<Check size={14} strokeWidth={3} aria-hidden="true" />{:else}2{/if}
             </span>
             <label for="location-input">Where is it?</label>
@@ -541,7 +541,7 @@
         <!-- 3. Severity -->
         <section>
           <h3 id="severity-heading" class="mb-3 flex items-center gap-2.5 text-[15px] font-semibold">
-            <span class="flex h-6 w-6 items-center justify-center rounded-none text-xs font-bold {severity ? 'bg-emerald-500 text-white' : 'bg-ink text-gallery'}">
+            <span class="flex h-6 w-6 items-center justify-center rounded-none text-sm font-bold {severity ? 'bg-emerald-500 text-white' : 'bg-ink text-gallery'}">
               {#if severity}<Check size={14} strokeWidth={3} aria-hidden="true" />{:else}3{/if}
             </span>
             How deep does it go?

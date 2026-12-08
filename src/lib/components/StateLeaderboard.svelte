@@ -21,7 +21,7 @@
     {#each states as row, i (row.state)}
       <li class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 py-4 sm:gap-6">
         <span
-          class="flex h-8 w-8 flex-shrink-0 items-center justify-center border-2 font-mono text-xs font-bold tabular-nums {i < 3 ? 'border-ink bg-sign text-ink' : 'border-ink/15 bg-raised text-ink-2'}"
+          class="flex h-8 w-8 flex-shrink-0 items-center justify-center border-2 font-mono text-[13px] font-bold tabular-nums {i < 3 ? 'border-ink bg-sign text-ink' : 'border-ink/15 bg-raised text-ink-2'}"
           aria-hidden="true"
         >{i + 1}</span>
         <div class="min-w-0">
@@ -33,7 +33,7 @@
             ></div>
           </div>
         </div>
-        <span class="text-right font-mono text-xs tabular-nums text-ink-2">
+        <span class="text-right font-mono text-[13px] tabular-nums text-ink-2">
           <span class="block font-bold text-ink">{row.hits.toLocaleString('en-IN')}</span>
           <span class="block">{row.potholes} {row.potholes === 1 ? 'pothole' : 'potholes'}</span>
         </span>

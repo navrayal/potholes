@@ -42,7 +42,7 @@
   <div class="flex items-center justify-between gap-3 px-3 py-2.5">
     <span class="flex min-w-0 items-center gap-2.5" role="img" aria-label="Depth {sizeInfo.level} of 8, {sizeInfo.label}">
       <DepthMeter level={sizeInfo.level} />
-      <span class="truncate font-mono text-xs text-ink-3">{age}</span>
+      <span class="truncate font-mono text-[13px] text-ink-3">{age}</span>
     </span>
     <span class="relative z-10 flex-shrink-0">
       <UpvoteButton {onVote} {voted} votes={data.votes} {soundEnabled} compact />

@@ -30,7 +30,7 @@
   <main class="flex flex-1 flex-col">
     <div class="mx-auto flex w-full max-w-6xl items-baseline justify-between gap-4 px-5 pt-8 sm:px-8">
       <h1 class="font-display text-3xl font-bold tracking-[-0.025em] sm:text-4xl">Pothole map</h1>
-      <p class="font-mono text-xs tabular-nums text-ink-3">{reports.length} potholes</p>
+      <p class="font-mono text-[13px] tabular-nums text-ink-3">{reports.length} potholes</p>
     </div>
 
     <div class="mx-auto w-full max-w-6xl flex-1 px-5 py-6 sm:px-8">

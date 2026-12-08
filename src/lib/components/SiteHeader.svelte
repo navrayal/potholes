@@ -19,7 +19,7 @@
 
   $: pathname = $page.url.pathname;
 
-  const reportClass = 'hidden h-10 items-center gap-2 border-2 border-ink bg-sign px-4 font-mono text-xs font-bold text-ink shadow-[3px_3px_0_rgb(var(--ink))] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] sm:flex';
+  const reportClass = 'hidden h-10 items-center gap-2 border-2 border-ink bg-sign px-4 font-mono text-sm font-bold text-ink shadow-[3px_3px_0_rgb(var(--ink))] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] sm:flex';
 </script>
 
 <header class="sticky top-0 z-30 border-b-2 border-ink bg-gallery/90 backdrop-blur-md">
@@ -34,7 +34,7 @@
           <a
             href={link.href}
             aria-current={pathname === link.href ? 'page' : undefined}
-            class="flex items-center border-b-2 px-2 font-mono text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign sm:px-3 {pathname === link.href ? 'border-sign text-ink' : 'border-transparent text-ink-2 hover:text-ink'}"
+            class="flex items-center border-b-2 px-1.5 font-mono text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign sm:px-3 {pathname === link.href ? 'border-sign text-ink' : 'border-transparent text-ink-2 hover:text-ink'}"
           >{link.label}</a>
         {/each}
       </nav>

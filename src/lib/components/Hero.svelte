@@ -86,7 +86,7 @@
             on:click={() => onSelect(featured)}
             class="group relative border-2 border-ink bg-card text-left shadow-[8px_8px_0_rgb(var(--sign))] transition-transform duration-200 ease-out active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign hover:-translate-y-1 lg:min-h-0 lg:flex lg:flex-1 lg:flex-col"
           >
-            <span class="absolute left-0 top-0 z-10 bg-sign px-3 py-1.5 font-mono text-xs font-bold text-ink">#1 most hit</span>
+            <span class="absolute left-0 top-0 z-10 bg-sign px-3 py-1.5 font-mono text-[13px] font-bold text-ink">#1 most hit</span>
             <div class="aspect-[10/7] w-full lg:aspect-auto lg:min-h-0 lg:flex-1">
               <img src={imageAt(featured.image_url, 800, 560)} alt="" class="h-full w-full bg-raised object-cover" />
             </div>
@@ -124,10 +124,10 @@
                   <img src={imageAt(item.image_url, 400, 300)} alt="" class="block h-36 w-full object-cover sm:h-44" />
                 </div>
                 <span class="block bg-ink px-3 py-2">
-                  <span class="block truncate font-display text-xs font-bold text-gallery">{getDisplayLocation(item.location)}</span>
-                  <span class="block font-mono text-[10px] font-bold tabular-nums text-sign">{item.votes.toLocaleString('en-IN')} hits</span>
+                  <span class="block truncate font-display text-[13px] font-bold text-gallery">{getDisplayLocation(item.location)}</span>
+                  <span class="block font-mono text-[13px] font-bold tabular-nums text-sign">{item.votes.toLocaleString('en-IN')} hits</span>
                 </span>
-                <span class="absolute left-3 top-3 z-10 bg-ink px-2 py-1 font-mono text-xs font-bold text-gallery">#{i + 2}</span>
+                <span class="absolute left-3 top-3 z-10 bg-ink px-2 py-1 font-mono text-[13px] font-bold text-gallery">#{i + 2}</span>
               {:else}
                 <div class="shimmer h-40 w-full bg-raised"></div>
                 <div class="space-y-1.5 px-3 py-2">

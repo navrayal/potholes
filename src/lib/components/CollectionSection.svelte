@@ -56,7 +56,7 @@
             type="button"
             on:click={() => onToggleMap(view.map)}
             aria-pressed={showMap === view.map}
-            class="flex h-9 items-center gap-1.5 border-r-2 border-ink/15 px-3.5 font-mono text-xs font-bold transition-colors last:border-r-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign
+            class="flex h-9 items-center gap-1.5 border-r-2 border-ink/15 px-3.5 font-mono text-sm font-bold transition-colors last:border-r-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign
               {showMap === view.map ? 'bg-ink text-gallery' : 'text-ink-2 hover:text-ink'}"
           >
             <svelte:component this={view.icon} size={14} strokeWidth={2.5} aria-hidden="true" />
@@ -69,7 +69,7 @@
 
     <div class="mt-10">
       {#if locating}
-        <p class="mb-6 font-mono text-xs font-bold text-sign-ink" role="status">Fixing your position…</p>
+        <p class="mb-6 font-mono text-[13px] font-bold text-sign-ink" role="status">Fixing your position…</p>
       {/if}
       {#if showMap}
         <div class="h-[70vh] border-2 border-ink/15">
@@ -97,7 +97,7 @@
           <button
             type="button"
             on:click={onReport}
-            class="mt-8 inline-flex h-12 items-center gap-2 border-2 border-ink bg-sign px-5 font-mono text-xs font-bold text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))]"
+            class="mt-8 inline-flex h-12 items-center gap-2 border-2 border-ink bg-sign px-5 font-mono text-sm font-bold text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))]"
           >
             <Camera size={18} strokeWidth={2.5} aria-hidden="true" />
             Report the first one
@@ -121,7 +121,7 @@
             <button
               type="button"
               on:click={onShowAll}
-              class="inline-flex h-12 items-center gap-2 border-2 border-ink bg-card px-5 font-mono text-xs font-bold text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+              class="inline-flex h-12 items-center gap-2 border-2 border-ink bg-card px-5 font-mono text-sm font-bold text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
             >
               View all
               <span class="font-normal tabular-nums opacity-60">({remaining} more)</span>

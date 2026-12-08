@@ -62,12 +62,12 @@
     <div class="p-6 sm:p-8">
       <p class="font-display text-3xl font-bold tabular-nums tracking-[-0.02em] text-[#faf7f2] sm:text-5xl" aria-hidden="true">{potholesLabel}</p>
       <span class="sr-only">{potholesSrLabel}</span>
-      <p class="mt-2 font-mono text-xs font-bold text-[#a8a29e]">Potholes on display</p>
+      <p class="mt-2 font-mono text-[13px] font-bold text-[#a8a29e]">Potholes on display</p>
     </div>
     <div class="p-6 sm:p-8">
       <p class="font-display text-3xl font-bold tabular-nums tracking-[-0.02em] text-sign sm:text-5xl" aria-hidden="true">{Math.round($hitsShown).toLocaleString('en-IN')}</p>
       <span class="sr-only">{hits.toLocaleString('en-IN')}</span>
-      <p class="mt-2 font-mono text-xs font-bold text-[#a8a29e]">Hits logged</p>
+      <p class="mt-2 font-mono text-[13px] font-bold text-[#a8a29e]">Hits logged</p>
     </div>
     <div class="p-6 sm:p-8">
       <p class="font-display text-xl font-bold leading-tight tracking-[-0.02em] text-[#faf7f2] sm:text-3xl">{deepest || '—'}</p>
@@ -76,11 +76,11 @@
           <DepthMeter level={deepestLevel} size="lg" />
         </div>
       {/if}
-      <p class="mt-2 font-mono text-xs font-bold text-[#a8a29e]">Deepest so far</p>
+      <p class="mt-2 font-mono text-[13px] font-bold text-[#a8a29e]">Deepest so far</p>
     </div>
     <div class="p-6 sm:p-8">
       <p class="font-display text-xl font-bold leading-tight tracking-[-0.02em] text-[#faf7f2] sm:text-3xl">{bumpiestState || '—'}</p>
-      <p class="mt-2 font-mono text-xs font-bold text-[#a8a29e]">Bumpiest state</p>
+      <p class="mt-2 font-mono text-[13px] font-bold text-[#a8a29e]">Bumpiest state</p>
     </div>
   </div>
 </section>

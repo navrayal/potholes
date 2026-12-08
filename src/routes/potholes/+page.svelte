@@ -206,7 +206,7 @@
             <ChevronDown size={16} aria-hidden="true" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-2" />
           </span>
         </div>
-        <p class="font-mono text-xs tabular-nums text-ink-3">Showing {items.length}</p>
+        <p class="font-mono text-[13px] tabular-nums text-ink-3">Showing {items.length}</p>
       </div>
     </div>
 
@@ -240,13 +240,13 @@
           <button
             type="button"
             on:click={retry}
-            class="mt-6 inline-flex h-11 items-center gap-2 border-2 border-ink bg-card px-5 font-mono text-xs font-bold text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+            class="mt-6 inline-flex h-11 items-center gap-2 border-2 border-ink bg-card px-5 font-mono text-sm font-bold text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
           >
             Try again
           </button>
         </div>
       {:else if endReached}
-        <p class="mt-12 text-center font-mono text-xs text-ink-3">That's every pothole. For now.</p>
+        <p class="mt-12 text-center font-mono text-[13px] text-ink-3">That's every pothole. For now.</p>
       {/if}
 
       <!-- Watched for infinite scroll -->

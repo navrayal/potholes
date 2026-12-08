@@ -487,7 +487,7 @@
         <p class="font-display text-lg font-bold text-gallery">The potholes never close</p>
         <p class="mt-1.5 max-w-lg">Run by residents, not by any government body. All content is crowdsourced. I take no responsibility for image accuracy, authenticity, or ownership.</p>
       </div>
-      <p class="font-mono text-xs sm:text-right">
+      <p class="font-mono text-[13px] sm:text-right">
         Built with
         {#each [
           { name: 'Svelte', url: 'https://svelte.dev' },
@@ -499,7 +499,7 @@
           {i > 0 ? ', ' : ''}<a href={tech.url} target="_blank" rel="noopener noreferrer" class="underline decoration-sign/60 underline-offset-2 hover:text-gallery">{tech.name}</a>
         {/each}
       </p>
-      <p class="font-mono text-xs text-gallery/50 sm:w-full sm:text-right">
+      <p class="font-mono text-[13px] text-gallery/50 sm:w-full sm:text-right">
         <kbd class="text-gallery/80">[M]</kbd> map · <kbd class="text-gallery/80">[U]</kbd> upload · <kbd class="text-gallery/80">[D]</kbd> dark
       </p>
     </div>

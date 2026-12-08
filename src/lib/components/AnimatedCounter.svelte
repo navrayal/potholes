@@ -1,6 +1,6 @@
 <script lang="ts">
   export let value: number;
-  export let fontSize: number = 11;
+  export let fontSize: number = 13;
 
   const height = fontSize + 4;
 

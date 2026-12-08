@@ -48,6 +48,6 @@
     <span aria-hidden="true">I hit this too</span>
   {/if}
   <span class="inline-flex items-center font-bold transition-[transform,color] duration-150 {compact && !voted ? 'text-ink' : 'text-sign-ink'} {compact && !voted ? '' : 'group-hover/vote:text-sign-light dark:group-hover/vote:text-[#c2410c]'} {popped ? 'scale-125' : ''}" aria-hidden="true">
-    <AnimatedCounter value={votes} fontSize={compact ? 11 : 14} />
+    <AnimatedCounter value={votes} fontSize={compact ? 13 : 15} />
   </span>
 </button>

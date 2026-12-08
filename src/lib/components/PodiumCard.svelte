@@ -25,7 +25,7 @@
 
 <article class="group relative flex flex-col border-2 border-ink bg-card transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[6px_6px_0_rgb(var(--sign))] active:translate-y-0 active:shadow-none">
   <!-- Award header strip -->
-  <span class="flex items-center gap-2 bg-sign px-3 py-2 font-mono text-xs font-bold text-ink">
+  <span class="flex items-center gap-2 bg-sign px-3 py-2 font-mono text-[13px] font-bold text-ink">
     <svelte:component this={award.icon} size={14} strokeWidth={2.5} aria-hidden="true" />
     {award.title}
   </span>
@@ -46,6 +46,6 @@
         {getDisplayLocation(data.location)}
       </button>
     </h3>
-    <span class="flex-shrink-0 font-mono text-xs font-bold tabular-nums text-sign-ink">{figure}</span>
+    <span class="flex-shrink-0 font-mono text-[13px] font-bold tabular-nums text-sign-ink">{figure}</span>
   </div>
 </article>
