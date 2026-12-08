@@ -104,17 +104,37 @@ export function distanceKm(
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-// The address to look up on the map, or '' when it is too vague to place (a single name like
-// "Samana" matches towns in several states, and a wrong pin is worse than none)
+// Look up a typed place name once at upload time and store the coordinates
+// with the report, so the map never has to guess it later. One request per
+// report is within OpenStreetMap's usage policy.
+export async function geocodeName(name: string): Promise<{ lat: number; lng: number } | null> {
+  const q = name.trim();
+  if (!q || q.startsWith('GPS:')) return null;
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(q)}`
+    );
+    if (!res.ok) return null;
+    const [hit] = await res.json();
+    return hit ? { lat: Number(hit.lat), lng: Number(hit.lon) } : null;
+  } catch {
+    return null;
+  }
+}
+
+// The address to look up on the map, or '' when there is none. A single name like "bhopal" is
+// looked up too; its pin is only as exact as the town it matches.
 export function geocodeQuery(loc: ReportLocation): string {
   const text = fullLocation(loc);
-  return text.split(',').filter(part => part.trim()).length >= 2 ? text : '';
+  return text.split(',').some(part => part.trim()) ? text : '';
 }
 
 // Addresses to try in turn when the full one finds nothing: drop the most specific part each time,
-// keeping at least two parts, e.g. "Tanji Nagar, Kurar Village, Malad East, Mumbai" then "Kurar Village, Malad East, Mumbai"
+// keeping at least two parts, e.g. "Tanji Nagar, Kurar Village, Malad East, Mumbai" then "Kurar Village, Malad East, Mumbai".
+// A single name gets one try as it is.
 export function geocodeFallbacks(query: string, limit = 3): string[] {
   const parts = query.split(',').map(part => part.trim()).filter(Boolean);
+  if (parts.length === 1) return limit > 0 ? [parts[0]] : [];
   const tries: string[] = [];
   for (let start = 0; parts.length - start >= 2 && tries.length < limit; start++) {
     tries.push(parts.slice(start).join(', '));

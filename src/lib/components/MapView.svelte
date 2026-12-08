@@ -7,11 +7,13 @@
   let mapContainer: HTMLDivElement;
   let L: any;
   let map: any;
+  let cluster: any;
   let destroyed = false;
   let userMoved = false;
   let pinCount: number | null = null;
   let geocoding = false;
   const markers = new Map<string, any>();
+  const PIN_IMAGES = 'https://unpkg.com/leaflet@1.9.4/dist/images';
 
   // Addresses already looked up on OpenStreetMap; null means no match was found
   const GEOCODE_KEY = 'geocode_cache_v2';
@@ -66,29 +68,34 @@
         marker.setPopupContent(popupContent(r, pin.approx));
       } else {
         const [offLat, offLng] = getOffset(r.id);
-        marker = L.marker([pin.lat + offLat, pin.lng + offLng]).addTo(map).bindPopup(popupContent(r, pin.approx));
+        marker = L.marker([pin.lat + offLat, pin.lng + offLng]).bindPopup(popupContent(r, pin.approx));
+        cluster.addLayer(marker);
         markers.set(id, marker);
         added = true;
       }
     }
     for (const [id, marker] of markers) {
       if (!seen.has(id)) {
-        marker.remove();
+        cluster.removeLayer(marker);
         markers.delete(id);
       }
     }
     pinCount = markers.size;
     // Show every pin until the person moves the map themselves
     if (added && !userMoved && markers.size > 0) {
-      map.fitBounds(L.featureGroup([...markers.values()]).getBounds(), { padding: [48, 48], maxZoom: 13 });
+      map.fitBounds(cluster.getBounds(), { padding: [48, 48], maxZoom: 13 });
     }
   }
 
-  // Look up addresses that have no coordinates, one per second as OpenStreetMap's rules ask
+  // Names attempted since this map opened — one shot per name per session
+  const attempted = new Set<string>();
+
+  // Look up addresses that have no coordinates, one per second as OpenStreetMap's rules ask.
+  // Cached nulls (past failures) are retried on later visits instead of suppressing pins forever.
   async function geocodeMissing(list: Report[]) {
     if (geocoding) return;
     const todo = [...new Set(
-      list.filter(r => !coordsOf(r.location)).map(r => geocodeQuery(r.location)).filter(q => q && !(q in geocoded))
+      list.filter(r => !coordsOf(r.location)).map(r => geocodeQuery(r.location)).filter(q => q && !attempted.has(q))
     )].slice(0, 20);
     if (todo.length === 0) return;
     geocoding = true;
@@ -110,6 +117,7 @@
         if (found || offline) break;
       }
       if (offline) break;
+      attempted.add(query);
       geocoded = { ...geocoded, [query]: found };
       localStorage.setItem(GEOCODE_KEY, JSON.stringify(geocoded));
       if (map) updateMarkers(reports);
@@ -131,20 +139,38 @@
     (async () => {
       const leaflet = (await import('leaflet')).default;
       await import('leaflet/dist/leaflet.css');
+      // The clustering plugin reads Leaflet from window, so it must be set before the plugin loads
+      (window as any).L = leaflet;
+      await import('leaflet.markercluster');
+      await import('leaflet.markercluster/dist/MarkerCluster.css');
       if (destroyed) return;
       L = leaflet;
 
       delete (L.Icon.Default.prototype as any)._getIconUrl;
       L.Icon.Default.mergeOptions({
-        iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-        iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-        shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+        iconRetinaUrl: `${PIN_IMAGES}/marker-icon-2x.png`,
+        iconUrl: `${PIN_IMAGES}/marker-icon.png`,
+        shadowUrl: `${PIN_IMAGES}/marker-shadow.png`,
       });
 
       map = L.map(mapContainer).setView([20.5937, 78.9629], 5);
       map.on('dragstart', () => (userMoved = true));
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+      // Pins close together become one pin with a count; clicking it zooms in until they separate
+      cluster = L.markerClusterGroup({
+        showCoverageOnHover: false,
+        maxClusterRadius: 40,
+        iconCreateFunction: (group: any) => {
+          const count = group.getChildCount();
+          return L.divIcon({
+            html: `<img src="${PIN_IMAGES}/marker-icon-2x.png" alt=""><span>${count}</span>`,
+            className: 'pin-cluster',
+            iconSize: L.point(25, 41),
+            iconAnchor: L.point(12, 41)
+          });
+        }
       }).addTo(map);
       resizeObserver = new ResizeObserver(() => map.invalidateSize());
       resizeObserver.observe(mapContainer);
@@ -167,3 +193,32 @@
     </p>
   {/if}
 </div>
+
+<style>
+  /* A group of pins: the usual pin with a small round count in its top corner */
+  :global(.pin-cluster) {
+    background: none;
+    border: none;
+  }
+  :global(.pin-cluster img) {
+    display: block;
+    width: 25px;
+    height: 41px;
+  }
+  :global(.pin-cluster span) {
+    position: absolute;
+    top: -6px;
+    right: -9px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 9999px;
+    background: #fff;
+    color: #1c1917;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  }
+</style>

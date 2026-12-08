@@ -24,3 +24,7 @@ vite.config.ts.timestamp-*
 
 # Project specific
 training/
+
+# Vibe working files
+.vibe-tasks/
+.vibe-runs/

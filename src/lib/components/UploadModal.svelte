@@ -4,7 +4,7 @@
   import { cubicOut } from 'svelte/easing';
   import { X, Loader2, LocateFixed, Check, Camera, MapPin, Send } from 'lucide-svelte';
   import DepthMeter from './DepthMeter.svelte';
-  import { SIZES, getSizeFromSeverity, playPopSound, CLOUDINARY_CLOUD_NAME, SUPABASE_URL, SUPABASE_ANON_KEY, type Report } from '$lib/stores';
+  import { SIZES, getSizeFromSeverity, playPopSound, CLOUDINARY_CLOUD_NAME, SUPABASE_URL, SUPABASE_ANON_KEY, geocodeName, type Report } from '$lib/stores';
   
   export let onClose: () => void;
   export let onCreate: (report: Report) => void;
@@ -69,6 +69,71 @@
     }
   }
   
+  // Location autocomplete: Open-Meteo (GeoNames) suggests places — city,
+  // town, neighbourhood level. Picking one stores exact coordinates.
+  let suggestions: { label: string; lat: number; lng: number }[] = [];
+  let showSuggestions = false;
+  let suggestTimer: ReturnType<typeof setTimeout> | null = null;
+  let suggestAbort: AbortController | null = null;
+
+  function onLocationInput() {
+    // Typed text invalidates any GPS fix or picked suggestion's coordinates
+    gpsCoords = null;
+    if (suggestTimer) clearTimeout(suggestTimer);
+    const q = location.trim();
+    if (q.length < 3 || q.startsWith('GPS:')) {
+      suggestions = [];
+      showSuggestions = false;
+      return;
+    }
+    suggestTimer = setTimeout(fetchSuggestions, 300);
+  }
+
+  async function fetchSuggestions() {
+    suggestAbort?.abort();
+    const ctrl = new AbortController();
+    suggestAbort = ctrl;
+    // Photon's public instance can hang; give up after 5s — the typed name
+    // still geocodes fine at submit time
+    const timeout = setTimeout(() => ctrl.abort(), 5000);
+    const q = location.trim();
+    try {
+      const res = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=10&language=en&format=json`,
+        { signal: ctrl.signal }
+      );
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.json();
+      suggestions = (data.results || [])
+        .filter((r: any) => !r.country_code || r.country_code === 'IN')
+        .slice(0, 5)
+        .map((r: any) => ({
+          label: [r.name, r.admin2, r.admin1].filter(Boolean).join(', '),
+          lat: r.latitude,
+          lng: r.longitude
+        }));
+      showSuggestions = suggestions.length > 0;
+    } catch {
+      suggestions = [];
+      showSuggestions = false;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  function pickSuggestion(s: { label: string; lat: number; lng: number }) {
+    location = s.label;
+    gpsCoords = { lat: s.lat, lng: s.lng };
+    suggestions = [];
+    showSuggestions = false;
+  }
+
+  function hideSuggestions() {
+    // Small delay so the click on a suggestion lands before the blur hides it
+    // (mousedown|preventDefault on the buttons already keeps focus, this is backup)
+    setTimeout(() => (showSuggestions = false), 250);
+  }
+
   async function detectLocation() {
     if (!navigator.geolocation) {
       locationError = "This browser can't share your location. Type the street or area instead.";
@@ -241,7 +306,16 @@
 
       sendStatus = 'Saving your report…';
 
-      const locObj = gpsCoords ? { lat: gpsCoords.lat, lng: gpsCoords.lng, name: location } : location;
+      // A typed name (even just "mumbai") gets geocoded once and stored with
+      // coordinates, so the map can pin it exactly
+      let locObj: { lat: number; lng: number; name: string } | string = location;
+      if (!gpsCoords) {
+        sendStatus = 'Pinpointing the location…';
+        const hit = await geocodeName(location);
+        if (hit) locObj = { lat: hit.lat, lng: hit.lng, name: location };
+      } else {
+        locObj = { lat: gpsCoords.lat, lng: gpsCoords.lng, name: location };
+      }
 
       const reportData = {
         image_url: imageUrl,
@@ -416,9 +490,33 @@
                 id="location-input"
                 type="text"
                 bind:value={location}
+                on:input={onLocationInput}
+                on:keydown={(e) => e.key === 'Escape' && (showSuggestions = false)}
+                on:focusout={hideSuggestions}
                 placeholder="Street or area"
+                autocomplete="off"
+                role="combobox"
+                aria-expanded={showSuggestions}
+                aria-controls="location-suggestions"
                 class="h-12 w-full rounded-none border-0 bg-raised/60 pl-10 pr-3 text-base text-ink outline-none ring-1 ring-ink/10 transition-shadow placeholder:text-ink-3 focus:bg-card focus:ring-2 focus:ring-sign sm:text-sm"
               />
+              {#if showSuggestions}
+                <ul id="location-suggestions" role="listbox" aria-label="Location suggestions" class="absolute left-0 right-0 top-full z-10 mt-1 border-2 border-ink bg-card shadow-[4px_4px_0_rgb(var(--shadow)/0.2)]">
+                  {#each suggestions as s (s.label + s.lat)}
+                    <li role="option" aria-selected="false">
+                      <button
+                        type="button"
+                        on:mousedown|preventDefault
+                        on:click={() => pickSuggestion(s)}
+                        class="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-ink transition-colors hover:bg-raised/60 focus-visible:bg-raised/60 focus-visible:outline-none"
+                      >
+                        <MapPin size={14} class="flex-shrink-0 text-ink-3" aria-hidden="true" />
+                        <span class="truncate">{s.label}</span>
+                      </button>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
             </div>
             <button
               type="button"

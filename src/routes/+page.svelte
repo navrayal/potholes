@@ -418,8 +418,10 @@
 
   // Add (or with -1, take back) a vote on the page before the server confirms it
   function bumpVotes(id: string, by: number) {
-    localReports = localReports.map(r => (r.id === id ? { ...r, votes: r.votes + by } : r));
-    if (localSelectedPothole && localSelectedPothole.id === id) {
+    // Supabase ids arrive as numbers; compare as strings so the optimistic
+    // bump always matches (a failed match silently skipped the count update)
+    localReports = localReports.map(r => (String(r.id) === String(id) ? { ...r, votes: r.votes + by } : r));
+    if (localSelectedPothole && String(localSelectedPothole.id) === String(id)) {
       localSelectedPothole = { ...localSelectedPothole, votes: localSelectedPothole.votes + by };
     }
   }

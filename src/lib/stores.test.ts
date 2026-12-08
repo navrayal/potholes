@@ -126,10 +126,17 @@ describe('geocodeQuery', () => {
     expect(geocodeQuery('Dwarahat, Uttarakhand 263653')).toBe('Dwarahat, Uttarakhand 263653');
     expect(geocodeQuery({ lat: NaN, lng: NaN, name: 'Andheri, Mumbai' })).toBe('Andheri, Mumbai');
   });
-  it('skips single names, empty parts and missing addresses', () => {
-    expect(geocodeQuery('Samana ')).toBe('');
-    expect(geocodeQuery('Samana, ')).toBe('');
+  it('uses single names too', () => {
+    expect(geocodeQuery('bhopal')).toBe('bhopal');
+    expect(geocodeQuery('Samana ')).toBe('Samana');
+    expect(geocodeQuery('Samana, ')).toBe('Samana,');
+    expect(geocodeQuery({ lat: NaN, lng: NaN, name: 'Malad East' })).toBe('Malad East');
+  });
+  it('skips blank, GPS-only and missing addresses', () => {
+    expect(geocodeQuery('')).toBe('');
+    expect(geocodeQuery(' , ')).toBe('');
     expect(geocodeQuery('GPS: 19.1, 72.8')).toBe('');
+    expect(geocodeQuery('Unknown Location')).toBe('');
     expect(geocodeQuery(null)).toBe('');
   });
 });
@@ -145,10 +152,15 @@ describe('geocodeFallbacks', () => {
   it('respects the limit and cleans up spacing and empty parts', () => {
     expect(geocodeFallbacks('A,  B , ,C, D', 2)).toEqual(['A, B, C, D', 'B, C, D']);
   });
-  it('gives one try for two parts and none for one', () => {
+  it('gives one try for two parts and one for a single name', () => {
     expect(geocodeFallbacks('Andheri, Mumbai')).toEqual(['Andheri, Mumbai']);
-    expect(geocodeFallbacks('Samana')).toEqual([]);
+    expect(geocodeFallbacks('Samana')).toEqual(['Samana']);
+    expect(geocodeFallbacks(' Samana , ')).toEqual(['Samana']);
+  });
+  it('gives no tries for blank input or a zero limit', () => {
     expect(geocodeFallbacks('')).toEqual([]);
+    expect(geocodeFallbacks(' , ')).toEqual([]);
+    expect(geocodeFallbacks('Samana', 0)).toEqual([]);
   });
 });
 
