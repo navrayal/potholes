@@ -25,6 +25,9 @@ vite.config.ts.timestamp-*
 # Project specific
 training/
 
+# Local Claude Code settings
+.claude/
+
 # Vibe working files
 .vibe-tasks/
 .vibe-runs/

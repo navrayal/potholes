@@ -1,5 +1,0 @@
-{
-  "permissions": {
-    "allow": ["Bash(vibe -p *)", "Bash(git status*)", "Bash(git diff*)"]
-  }
-}
