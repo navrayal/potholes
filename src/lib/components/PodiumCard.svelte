@@ -23,7 +23,7 @@
       : formatDate(data.created_at);
 </script>
 
-<article class="group relative flex flex-col border-2 border-ink bg-card transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[6px_6px_0_rgb(var(--sign))]">
+<article class="group relative flex flex-col border-2 border-ink bg-card transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[6px_6px_0_rgb(var(--sign))] active:translate-y-0 active:shadow-none">
   <!-- Award header strip -->
   <span class="flex items-center gap-2 bg-sign px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-ink">
     <svelte:component this={award.icon} size={14} strokeWidth={2.5} aria-hidden="true" />
@@ -37,7 +37,7 @@
   </div>
 
   <div class="flex min-w-0 items-baseline justify-between gap-2 px-3 py-3">
-    <h3 class="min-w-0 truncate font-display text-sm font-bold uppercase tracking-[-0.01em]">
+    <h3 class="min-w-0 truncate font-display text-sm font-bold">
       <button
         type="button"
         on:click={() => onSelect(data)}

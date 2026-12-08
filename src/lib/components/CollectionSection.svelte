@@ -28,10 +28,10 @@
 
 <section id="collection" class="scroll-mt-16" aria-labelledby="collection-heading">
   <div class="mx-auto w-full max-w-6xl px-5 py-16 sm:px-8 sm:py-24">
-    <div class="flex flex-wrap items-end justify-between gap-6 border-b-2 border-ink/10 pb-6">
+    <div class="border-b-2 border-ink/10 pb-6">
       <SectionHeading eyebrow="01 / The register" headingId="collection-heading" title="All potholes" subtitle="Every one was found the hard way, by someone driving over it" />
-      <!-- One toolbar line: sort, then state chips, then the grid/map toggle on the right -->
-      <div class="flex flex-wrap items-center gap-2">
+      <!-- Toolbar line: sort filters on the left, Grid/Map on the right -->
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-2">
         {#if !showMap}
           <div class="flex flex-wrap border-2 border-ink/15" role="group" aria-label="Sort potholes">
             {#each sortOptions as option (option.value)}
@@ -47,19 +47,19 @@
             {/each}
           </div>
         {/if}
-        <div class="flex border-2 border-ink/15" role="group" aria-label="View">
-          {#each [{ map: false, label: 'Grid', icon: LayoutGrid }, { map: true, label: 'Map', icon: MapIcon }] as view}
-            <button
-              type="button"
-              on:click={() => onToggleMap(view.map)}
-              aria-pressed={showMap === view.map}
-              class="flex h-9 items-center gap-1.5 border-r-2 border-ink/15 px-3.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors last:border-r-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign
-                {showMap === view.map ? 'bg-ink text-gallery' : 'text-ink-2 hover:text-ink'}"
-            >
-              <svelte:component this={view.icon} size={14} strokeWidth={2.5} aria-hidden="true" />
-              {view.label}
-            </button>
-          {/each}
+        <div class="ml-auto flex border-2 border-ink/15" role="group" aria-label="View">
+        {#each [{ map: false, label: 'Grid', icon: LayoutGrid }, { map: true, label: 'Map', icon: MapIcon }] as view}
+          <button
+            type="button"
+            on:click={() => onToggleMap(view.map)}
+            aria-pressed={showMap === view.map}
+            class="flex h-9 items-center gap-1.5 border-r-2 border-ink/15 px-3.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] transition-colors last:border-r-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign
+              {showMap === view.map ? 'bg-ink text-gallery' : 'text-ink-2 hover:text-ink'}"
+          >
+            <svelte:component this={view.icon} size={14} strokeWidth={2.5} aria-hidden="true" />
+            {view.label}
+          </button>
+        {/each}
         </div>
       </div>
     </div>
@@ -94,7 +94,7 @@
           <button
             type="button"
             on:click={onReport}
-            class="mt-8 inline-flex h-12 items-center gap-2 border-2 border-ink bg-sign px-5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))]"
+            class="mt-8 inline-flex h-12 items-center gap-2 border-2 border-ink bg-sign px-5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))]"
           >
             <Camera size={18} strokeWidth={2.5} aria-hidden="true" />
             Report the first one
@@ -118,7 +118,7 @@
             <button
               type="button"
               on:click={onLoadMore}
-              class="inline-flex h-12 items-center gap-2 border-2 border-ink bg-card px-5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+              class="inline-flex h-12 items-center gap-2 border-2 border-ink bg-card px-5 font-mono text-xs font-bold uppercase tracking-[0.12em] text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
             >
               Show more
               <span class="font-normal normal-case tabular-nums opacity-60">({remaining} left)</span>

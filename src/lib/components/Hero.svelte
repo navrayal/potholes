@@ -39,9 +39,9 @@
   <div class="mx-auto grid w-full max-w-6xl items-center gap-10 px-5 pb-14 pt-12 sm:px-8 sm:pt-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-12 lg:pb-20">
     <div>
       <p class="font-mono text-xs font-bold uppercase tracking-[0.3em] text-sign-ink">A crowdsourced gallery</p>
-      <h1 class="mt-4 font-display text-[clamp(2.6rem,6.5vw,5.25rem)] font-bold uppercase leading-[0.95] tracking-[-0.02em]">
+      <h1 class="mt-4 font-display text-[clamp(2.5rem,5.5vw,4.5rem)] font-bold leading-[1.04] tracking-[-0.025em]">
         Every pothole deserves its moment of
-        <span class="inline-block bg-sign px-3 text-gallery shadow-[6px_6px_0_rgb(var(--ink))]">fame</span>
+        <span class="inline-block bg-sign px-2.5 pb-0.5 text-ink shadow-[4px_4px_0_rgb(var(--ink))]">fame</span>
       </h1>
       <p class="mt-7 max-w-md text-lg leading-relaxed text-ink-2">
         Photograph the ones you keep hitting, rate how deep they go, and find out how many of your neighbours hit them too.
@@ -50,7 +50,7 @@
         <button
           type="button"
           on:click={onReport}
-          class="inline-flex h-12 w-full items-center justify-center gap-2 border-2 border-ink bg-sign px-6 font-bold uppercase tracking-[0.06em] text-ink shadow-[5px_5px_0_rgb(var(--ink))] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none sm:w-auto"
+          class="inline-flex h-12 w-full items-center justify-center gap-2 border-2 border-ink bg-sign px-6 font-bold uppercase tracking-[0.06em] text-ink shadow-[5px_5px_0_rgb(var(--ink))] transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none sm:w-auto"
         >
           <Camera size={18} strokeWidth={2.5} aria-hidden="true" />
           Report a pothole
@@ -75,7 +75,7 @@
           <button
             type="button"
             on:click={() => onSelect(featured)}
-            class="group relative col-span-3 border-2 border-ink text-left shadow-[8px_8px_0_rgb(var(--sign))] transition-transform duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign hover:-translate-y-1"
+            class="group relative col-span-3 border-2 border-ink text-left shadow-[8px_8px_0_rgb(var(--sign))] transition-transform duration-200 ease-out active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign hover:-translate-y-1"
           >
             <span class="absolute left-0 top-0 z-10 bg-sign px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-ink">#1 most hit</span>
             <img src={imageAt(featured.image_url, 800, 560)} alt="" class="aspect-[10/7] w-full bg-raised object-cover" />
@@ -100,7 +100,7 @@
             type={item ? 'button' : undefined}
             on:click={() => item && onSelect(item)}
             role={item ? undefined : 'presentation'}
-            class="group relative border-2 {item ? 'border-ink/15 transition-[border-color,transform] duration-200 hover:border-ink hover:-translate-y-0.5 focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign' : 'border-ink/10 motion-safe:animate-pulse'} text-left"
+            class="group relative border-2 {item ? 'border-ink/15 transition-[border-color,transform] duration-200 hover:border-ink hover:-translate-y-0.5 active:translate-y-0 focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign' : 'border-ink/10 motion-safe:animate-pulse'} text-left"
           >
             {#if item}
               <span class="absolute left-0 top-0 z-10 bg-ink px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-gallery">#{i + 2}</span>

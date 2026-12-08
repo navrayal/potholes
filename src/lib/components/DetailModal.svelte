@@ -317,7 +317,7 @@
           <div class="mt-3 flex flex-wrap gap-2">
             <a
               href={emailHref}
-              class="flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap border-2 border-ink bg-sign px-4 font-mono text-xs font-bold uppercase tracking-[0.08em] text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+              class="flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap border-2 border-ink bg-sign px-4 font-mono text-xs font-bold uppercase tracking-[0.08em] text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-card"
             >
               <Mail size={16} strokeWidth={2.5} aria-hidden="true" />
               Email the council

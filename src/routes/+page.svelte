@@ -486,13 +486,13 @@
     <div class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
       <a href="/" class="flex min-w-0 items-center gap-2.5">
         <Logo size="28" className="flex-shrink-0" />
-        <span class="truncate font-display text-xl font-bold uppercase tracking-[-0.01em]">MarkMyPothole</span>
+        <span class="truncate font-display text-xl font-bold tracking-[-0.02em]">MarkMyPothole</span>
       </a>
       <div class="flex items-center gap-2">
         <button
           type="button"
           on:click={() => localShowUpload = true}
-          class="hidden h-10 items-center gap-2 border-2 border-ink bg-sign px-4 font-mono text-xs font-bold uppercase tracking-[0.1em] text-ink shadow-[3px_3px_0_rgb(var(--ink))] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none sm:flex"
+          class="hidden h-10 items-center gap-2 border-2 border-ink bg-sign px-4 font-mono text-xs font-bold uppercase tracking-[0.1em] text-ink shadow-[3px_3px_0_rgb(var(--ink))] transition-all active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none sm:flex"
         >
           <Camera size={16} strokeWidth={2.5} aria-hidden="true" />
           Report a pothole

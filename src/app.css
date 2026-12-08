@@ -114,3 +114,9 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .stat-bar { width: var(--w); transition: none; }
 }
+
+/* Text selection: cone orange, ink text */
+::selection {
+  background-color: rgb(var(--sign));
+  color: rgb(var(--ink));
+}

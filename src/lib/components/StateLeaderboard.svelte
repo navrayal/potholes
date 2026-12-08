@@ -25,7 +25,7 @@
           aria-hidden="true"
         >{i + 1}</span>
         <div class="min-w-0">
-          <span class="block truncate font-display text-base font-bold uppercase tracking-[-0.01em]">{row.state}</span>
+          <span class="block truncate font-display text-base font-bold">{row.state}</span>
           <div class="mt-2 h-2.5 bg-ink/10" aria-hidden="true">
             <div
               class="stat-bar h-full bg-sign"

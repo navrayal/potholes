@@ -16,7 +16,7 @@
 
 <!-- One fixed-height anatomy: photo with caption overlay, then a single strip.
      No variable text, so every card in a row lines up. -->
-<article class="group relative flex flex-col border-2 border-ink/15 bg-card transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-1 hover:border-ink hover:shadow-[6px_6px_0_rgb(var(--sign))]">
+<article class="group relative flex flex-col border-2 border-ink/15 bg-card transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-1 hover:border-ink hover:shadow-[6px_6px_0_rgb(var(--sign))] active:translate-y-0 active:shadow-none">
   <div class="relative">
     <div class="overflow-hidden">
       <div class="transition-transform duration-500 ease-out group-hover:scale-[1.04]">
@@ -31,18 +31,19 @@
 
     <!-- Caption bar, sitting on the photo -->
     <div class="absolute inset-x-0 bottom-0 flex items-baseline justify-between gap-2 bg-ink/85 px-3 py-2 backdrop-blur-[2px]">
-      <h3 class="min-w-0 truncate font-display text-sm font-bold uppercase tracking-[-0.01em] text-gallery">
-        <!-- The ::after layer makes the whole card open the details -->
-        <button
-          type="button"
-          on:click={() => onSelect(data)}
-          class="max-w-full truncate text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-sign"
-        >
-          {getDisplayLocation(data.location)}
-        </button>
+      <h3 class="min-w-0 truncate font-display text-sm font-bold text-gallery">
+        {getDisplayLocation(data.location)}
       </h3>
       <span class="flex-shrink-0 font-mono text-xs font-bold tabular-nums text-sign" aria-hidden="true">{data.votes.toLocaleString('en-IN')} hits</span>
     </div>
+
+    <!-- The photo and caption are one click target that opens the details -->
+    <button
+      type="button"
+      on:click={() => onSelect(data)}
+      class="absolute inset-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sign"
+      aria-label="Open details: pothole at {getDisplayLocation(data.location)}"
+    ></button>
   </div>
 
   <!-- Single uniform strip: depth meter + age on the left, vote on the right -->
