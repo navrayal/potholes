@@ -1,19 +1,21 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { browser } from '$app/environment';
+  import { goto } from '$app/navigation';
   import { Camera } from 'lucide-svelte';
   import SiteHeader from '$lib/components/SiteHeader.svelte';
   import Hero from '$lib/components/Hero.svelte';
   import StatsBand from '$lib/components/StatsBand.svelte';
+  import FreshSection from '$lib/components/FreshSection.svelte';
+  import MapTeaser from '$lib/components/MapTeaser.svelte';
   import HallOfFame from '$lib/components/HallOfFame.svelte';
   import StateLeaderboard from '$lib/components/StateLeaderboard.svelte';
-  import CollectionSection from '$lib/components/CollectionSection.svelte';
   import UploadModal from '$lib/components/UploadModal.svelte';
   import DetailModal from '$lib/components/DetailModal.svelte';
   import Toast from '$lib/components/Toast.svelte';
 
   import {
-    SUPABASE_URL, SUPABASE_ANON_KEY, getDisplayLocation, getSizeFromSeverity, formatHits, imageAt, shareUrl, loadVotedIds, rankStates, sortReports, type Report
+    SUPABASE_URL, SUPABASE_ANON_KEY, getDisplayLocation, getSizeFromSeverity, formatHits, imageAt, shareUrl, loadVotedIds, rankStates, oldestOpenDays, countSince, pickAwards, type Report
   } from '$lib/stores';
   import { fetchAllReports, normalizeRow, sendVote } from '$lib/api';
   import { darkMode, applyTheme } from '$lib/theme';
@@ -41,92 +43,43 @@
   let localReports: Report[] = [];
   let localLoading = true;
   let localShowUpload = false;
-  let localShowMap = false;
   let localSelectedPothole: Report | null = null;
-  
-  // Load more / pagination
-  // The gallery shows the first 9 (three full rows) until "View all" is pressed
-  let visibleCount = 9;
-  let hasMore = false;
-  
+
   // Vote tracking (prevent double voting)
   let votedIds: Set<string> = new Set();
-  
+
   // Toast notifications
   let toasts: { id: number; message: string; type: 'success' | 'error' | 'info' }[] = [];
   let toastId = 0;
-  
+
   function showToast(message: string, type: 'success' | 'error' | 'info' = 'info') {
     const id = ++toastId;
     toasts = [...toasts, { id, message, type }];
   }
-  
+
   function removeToast(id: number) {
     toasts = toasts.filter(t => t.id !== id);
   }
-  
-  // Sort options
-  type SortOption = 'recent' | 'votes' | 'severity' | 'oldest' | 'nearest';
-  const sortOptions: { value: SortOption; label: string }[] = [
-    { value: 'recent', label: 'Newest' },
-    { value: 'votes', label: 'Most hit' },
-    { value: 'severity', label: 'Deepest' },
-    { value: 'nearest', label: 'Nearest' },
-    { value: 'oldest', label: 'Longest on display' }
-  ];
-  let sortBy: SortOption = 'votes';
-
-  // The user's position, for the "Nearest" sort
-  let userCoords: { lat: number; lng: number } | null = null;
-  let locating = false;
-
-  function requestLocation() {
-    if (locating || userCoords) return;
-    if (!browser || !navigator.geolocation) {
-      showToast('Location unavailable. Showing most hit instead.', 'error');
-      sortBy = 'votes';
-      return;
-    }
-    locating = true;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        userCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        locating = false;
-      },
-      () => {
-        locating = false;
-        showToast('Location unavailable. Showing most hit instead.', 'error');
-        if (sortBy === 'nearest') sortBy = 'votes';
-      },
-      { timeout: 10000, maximumAge: 60000 }
-    );
-  }
-
-
-  const timeOf = (r: Report) => new Date(r.created_at).getTime();
-
-  // The report that wins a comparison; null when there are none
-  function pickBest(list: Report[], beats: (a: Report, b: Report) => boolean): Report | null {
-    return list.reduce<Report | null>((best, r) => (!best || beats(r, best) ? r : best), null);
-  }
-
-  $: star = pickBest(localReports, (a, b) => a.votes > b.votes);
-  $: longest = pickBest(localReports, (a, b) => timeOf(a) < timeOf(b));
-  $: deepest = pickBest(localReports, (a, b) => a.severity > b.severity || (a.severity === b.severity && a.votes > b.votes));
-  $: newest = pickBest(localReports, (a, b) => timeOf(a) > timeOf(b));
-  $: awards = [
-    { kind: 'old' as const, data: longest },
-    { kind: 'deep' as const, data: deepest },
-    { kind: 'new' as const, data: newest }
-  ].filter((a): a is { kind: 'old' | 'deep' | 'new'; data: Report } => a.data !== null);
 
   $: totalHits = localReports.reduce((sum, r) => sum + (r.votes || 0), 0);
   // The three most hit potholes, shown fanned out in the hero
   $: podium = [...localReports].sort((a, b) => b.votes - a.votes).slice(0, 3);
 
+  // The Hall of Fame awards, leaving out the potholes the hero and "Fresh off the road" already show
+  $: awards = pickAwards(localReports, new Set([...podium, ...freshReports].map(r => String(r.id))));
+
   // Deepest severity on display, for the stats band
+  $: deepest = localReports.reduce<Report | null>(
+    (best, r) => (!best || r.severity > best.severity || (r.severity === best.severity && r.votes > best.votes) ? r : best),
+    null
+  );
   $: deepestLabel = deepest ? getSizeFromSeverity(deepest.severity).label : '';
   $: deepestLevel = deepest ? getSizeFromSeverity(deepest.severity).level : 0;
+
+  // The newest reports for the front page, and the stats band numbers
+  $: freshReports = localReports.slice(0, 6);
+  $: oldestOpen = oldestOpenDays(localReports);
+  $: newThisWeek = countSince(localReports, 7);
 
   // The phone's floating report button hides while the hero (with its own
   // full-width CTA) is on screen, and slides in once it scrolls away
@@ -138,35 +91,15 @@
   // Only the latest 100 are loaded, so past that the real total is unknown
   $: exhibitCount = localReports.length >= 100 ? '100+' : String(localReports.length);
 
-  // Sorted reports based on selected option
-  $: sortedReports = sortReports(localReports, sortBy, userCoords);
-
-  // Ask for the user's position the first time they sort by distance
-  $: if (sortBy === 'nearest' && !userCoords) requestLocation();
-  
-  $: visibleReports = sortedReports.slice(0, visibleCount);
-  $: hasMore = sortedReports.length > visibleCount;
-  
-  function showAll() {
-    visibleCount = Infinity;
-  }
-
-  // Remember the chosen sort; 'nearest' is never stored or restored, since
-  // restoring it would prompt for the location on page load
-  function handleSortChange(value: string) {
-    sortBy = value as SortOption;
-    if (browser && sortBy !== 'nearest') localStorage.setItem('gallerySort', sortBy);
-  }
-  
   // Keyboard shortcuts
   function handleKeydown(e: KeyboardEvent) {
     // Ignore if typing in input
     if ((e.target as HTMLElement).tagName === 'INPUT' || (e.target as HTMLElement).tagName === 'TEXTAREA') return;
-    
+
     switch (e.key.toLowerCase()) {
       case 'm':
         if (!localShowUpload && !localSelectedPothole) {
-          localShowMap = !localShowMap;
+          goto('/map');
         }
         break;
       case 'u':
@@ -214,12 +147,8 @@
     // Load preferences from localStorage
     if (browser) {
       const savedSound = localStorage.getItem('soundEnabled');
-      const savedSort = localStorage.getItem('gallerySort');
 
       if (savedSound !== null) localSoundEnabled = savedSound === 'true';
-      if (savedSort && savedSort !== 'nearest' && sortOptions.some(o => o.value === savedSort)) {
-        sortBy = savedSort as SortOption;
-      }
       votedIds = loadVotedIds(localStorage.getItem('votedIds'), localStorage.getItem('voteCounts'));
 
       // Open the upload form straight from a shared report link, then drop
@@ -446,28 +375,22 @@
       onVisibleChange={(v: boolean) => heroVisible = v}
     />
 
-    <StatsBand potholes={exhibitCount} hits={totalHits} deepest={deepestLabel} {deepestLevel} bumpiestState={states[0]?.state ?? ''} />
+    <StatsBand oldestOpen={oldestOpen} {newThisWeek} deepest={deepestLabel} {deepestLevel} bumpiestState={states[0]?.state ?? ''} />
 
-    <!-- All potholes -->
-    <CollectionSection
-      reports={visibleReports}
-      mapReports={localReports}
+    <!-- The newest reports -->
+    <FreshSection
+      reports={freshReports}
+      total={exhibitCount}
       loading={localLoading}
-      showMap={localShowMap}
-      {sortBy}
-      {sortOptions}
-      {hasMore}
-      remaining={sortedReports.length - visibleReports.length}
       {votedIds}
       soundEnabled={localSoundEnabled}
-      locating={sortBy === 'nearest' && !userCoords}
       onVote={(id: string | number) => handleVote(String(id))}
       onSelect={(d: Report) => localSelectedPothole = d}
       onReport={() => localShowUpload = true}
-      onShowAll={showAll}
-      onSortChange={handleSortChange}
-      onToggleMap={(v: boolean) => localShowMap = v}
     />
+
+    <!-- Map teaser -->
+    <MapTeaser reports={localReports} />
 
     <!-- Hall of Fame -->
     {#if awards.length > 0}

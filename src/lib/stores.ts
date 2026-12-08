@@ -36,6 +36,27 @@ export function formatHits(votes: number): string {
   return votes === 1 ? '1 person hit this' : `${votes.toLocaleString('en-IN')} people hit this`;
 }
 
+// The largest age in the list, in whole days; null for an empty list or when no
+// report has a valid date
+export function oldestOpenDays(list: Report[], now: Date = new Date()): number | null {
+  let oldest: number | null = null;
+  for (const r of list) {
+    const days = daysOnDisplay(r.created_at, now);
+    if (days !== null && (oldest === null || days > oldest)) oldest = days;
+  }
+  return oldest;
+}
+
+// How many reports were created within the last `days` days, today included;
+// reports with a missing or invalid date are left out
+export function countSince(list: Report[], days: number, now: Date = new Date()): number {
+  const cutoff = now.getTime() - days * 86400000;
+  return list.filter(r => {
+    const time = new Date(r.created_at).getTime();
+    return !Number.isNaN(time) && time >= cutoff;
+  }).length;
+}
+
 // Ask Cloudinary for a cropped, compressed copy; other image hosts are used as they are
 export function imageAt(url: string, width: number, height: number): string {
   if (!url.includes('res.cloudinary.com')) return url;
@@ -54,9 +75,14 @@ export function getSizeFromSeverity(sev: number) {
   return SIZES.find(s => s.level === Number(sev)) || SIZES[0];
 }
 
+// The first letter of a part in upper case, leaving the rest as typed; a part
+// starting with a non-letter (e.g. "#5 road") is returned unchanged
+const capitalize = (part: string): string => part.charAt(0).toUpperCase() + part.slice(1);
+
 // The short place name shown on a card: the first and last meaningful parts of the
-// address, with "India", state names, PIN codes and GPS text left out. When nothing
-// readable remains it falls back to the state, or "Somewhere on Earth".
+// address, each starting with a capital letter, with "India", state names, PIN codes
+// and GPS text left out. When nothing readable remains it falls back to the state,
+// or "Somewhere on Earth".
 export function getDisplayLocation(loc: ReportLocation): string {
   const text = fullLocation(loc);
   if (!text) return 'Somewhere on Earth';
@@ -71,7 +97,7 @@ export function getDisplayLocation(loc: ReportLocation): string {
       state ??= named;
       continue;
     }
-    parts.push(part);
+    parts.push(capitalize(part));
   }
   if (parts.length >= 2) {
     const first = parts[0];
@@ -102,21 +128,6 @@ export function coordsOf(loc: ReportLocation): { lat: number; lng: number } | nu
   const lng = Number(match[2]);
   if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   return { lat, lng };
-}
-
-// Straight-line distance between two coordinates, in kilometres (haversine)
-export function distanceKm(
-  a: { lat: number; lng: number },
-  b: { lat: number; lng: number }
-): number {
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const R = 6371;
-  const dLat = toRad(b.lat - a.lat);
-  const dLng = toRad(b.lng - a.lng);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
 }
 
 // Look up a typed place name once at upload time and store the coordinates
@@ -194,33 +205,44 @@ export function rankStates(list: Report[]): { state: string; potholes: number; h
     .sort((a, b) => b.hits - a.hits || b.potholes - a.potholes || a.state.localeCompare(b.state));
 }
 
-// The gallery sort keys, as offered in the collection section
-export type ReportSort = 'recent' | 'votes' | 'severity' | 'oldest' | 'nearest';
+// One Hall of Fame award: the report it goes to, and which record it celebrates
+export type Award = { kind: 'old' | 'deep' | 'rising'; data: Report };
 
-// A sorted copy of the list; the input is never mutated. 'votes' breaks ties by newer
-// first. 'nearest' without coordinates falls back to newest first, and reports with
-// no coordinates always sort last.
-export function sortReports(
-  list: Report[],
-  sortBy: ReportSort,
-  coords: { lat: number; lng: number } | null
-): Report[] {
+// How far back a pothole still counts as a rising star
+const RISING_DAYS = 30;
+
+// The Hall of Fame picks, in order: the earliest report still on display, the deepest
+// one (ties broken by more votes) and the rising star: the most hit report from the
+// last 30 days (ties go to the newer one; it needs at least one hit). Reports whose id
+// is in excludeIds are skipped, no report wins two awards, and an award with no report
+// left for it is left out.
+export function pickAwards(list: Report[], excludeIds: Set<string>, now: Date = new Date()): Award[] {
   const timeOf = (r: Report) => new Date(r.created_at).getTime();
-  return [...list].sort((a, b) => {
-    if (sortBy === 'votes') return b.votes - a.votes || timeOf(b) - timeOf(a);
-    if (sortBy === 'severity') return (b.severity || 0) - (a.severity || 0);
-    if (sortBy === 'oldest') return timeOf(a) - timeOf(b);
-    if (sortBy === 'nearest') {
-      if (!coords) return timeOf(b) - timeOf(a);
-      const da = coordsOf(a.location);
-      const db = coordsOf(b.location);
-      if (!da && !db) return 0;
-      if (!da) return 1;
-      if (!db) return -1;
-      return distanceKm(coords, da) - distanceKm(coords, db);
+  const pool = list.filter(r => !excludeIds.has(String(r.id)));
+  const used = new Set<string>();
+  const risingSince = now.getTime() - RISING_DAYS * 86400000;
+  const isRising = (r: Report) => timeOf(r) >= risingSince && r.votes > 0;
+  const bestOf = (eligible: (r: Report) => boolean, beats: (a: Report, b: Report) => boolean): Report | null =>
+    pool
+      .filter(r => !used.has(String(r.id)) && eligible(r))
+      .reduce<Report | null>((best, r) => (!best || beats(r, best) ? r : best), null);
+
+  const any = () => true;
+  const picks: [Award['kind'], (r: Report) => boolean, (a: Report, b: Report) => boolean][] = [
+    ['old', any, (a, b) => timeOf(a) < timeOf(b)],
+    ['deep', any, (a, b) => a.severity > b.severity || (a.severity === b.severity && a.votes > b.votes)],
+    ['rising', isRising, (a, b) => a.votes > b.votes || (a.votes === b.votes && timeOf(a) > timeOf(b))]
+  ];
+
+  const awards: Award[] = [];
+  for (const [kind, eligible, beats] of picks) {
+    const data = bestOf(eligible, beats);
+    if (data) {
+      used.add(String(data.id));
+      awards.push({ kind, data });
     }
-    return timeOf(b) - timeOf(a);
-  });
+  }
+  return awards;
 }
 
 // Pothole ids this browser has already voted for. Earlier versions kept a count per pothole

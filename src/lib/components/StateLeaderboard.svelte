@@ -9,12 +9,12 @@
 </script>
 
 <section
-  class="mx-auto w-full max-w-6xl px-5 py-16 sm:px-8 sm:py-24"
+  class="mx-auto w-full max-w-6xl px-5 py-12 sm:px-8 sm:py-16"
   aria-labelledby="states-heading"
   use:reveal={{ onVisible: () => (inview = true) }}
 >
   <div class="flex flex-wrap items-end justify-between gap-6 border-b-2 border-ink/10 pb-6">
-    <SectionHeading eyebrow="03 / By region" headingId="states-heading" title="Bumpiest states" subtitle="Ranked by how many times people have hit their potholes" />
+    <SectionHeading eyebrow="04 / By region" headingId="states-heading" title="Bumpiest states" subtitle="Ranked by how many times people have hit their potholes" />
   </div>
 
   <ol class="mt-10 divide-y-2 divide-ink/10 {inview ? 'is-inview' : ''}">

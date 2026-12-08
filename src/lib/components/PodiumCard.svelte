@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { Hourglass, ArrowDownToLine, CalendarPlus } from 'lucide-svelte';
+  import { Hourglass, ArrowDownToLine, TrendingUp } from 'lucide-svelte';
   import ExhibitPhoto from './ExhibitPhoto.svelte';
-  import { getSizeFromSeverity, getDisplayLocation, daysOnDisplay, formatDate, imageAt, type Report } from '$lib/stores';
+  import { getSizeFromSeverity, getDisplayLocation, daysOnDisplay, imageAt, type Report } from '$lib/stores';
 
   // One award tile of the Hall of Fame
   const AWARDS = {
     old: { title: 'Longest wait', icon: Hourglass },
     deep: { title: 'Deepest', icon: ArrowDownToLine },
-    new: { title: 'Newest arrival', icon: CalendarPlus }
+    rising: { title: 'Rising star', icon: TrendingUp }
   };
 
   export let kind: keyof typeof AWARDS;
@@ -20,7 +20,7 @@
     ? (days === null ? '' : `${days.toLocaleString('en-IN')} ${days === 1 ? 'day' : 'days'}`)
     : kind === 'deep'
       ? getSizeFromSeverity(data.severity).label
-      : formatDate(data.created_at);
+      : `${data.votes.toLocaleString('en-IN')} ${data.votes === 1 ? 'hit' : 'hits'}`;
 </script>
 
 <article class="group relative flex flex-col border-2 border-ink bg-card transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[6px_6px_0_rgb(var(--sign))] active:translate-y-0 active:shadow-none">
@@ -48,4 +48,6 @@
     </h3>
     <span class="flex-shrink-0 font-mono text-[13px] font-bold tabular-nums text-sign-ink">{figure}</span>
   </div>
+
+  <p class="px-3 pb-3 italic text-[13px] text-ink-2">{getSizeFromSeverity(data.severity).note}</p>
 </article>

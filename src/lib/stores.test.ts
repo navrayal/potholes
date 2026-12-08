@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
-  daysOnDisplay, formatAge, formatHits, imageAt, getSizeFromSeverity, getDisplayLocation, fullLocation,
-  coordsOf, distanceKm, geocodeQuery, geocodeFallbacks, stateOf, rankStates, loadVotedIds, shareUrl, authorityEmail, authorityMailto, authorityPostUrl,
-  formatDate, prefersReducedMotion, sortReports, type Report
+  daysOnDisplay, oldestOpenDays, countSince, pickAwards, formatAge, formatHits, imageAt, getSizeFromSeverity, getDisplayLocation, fullLocation,
+  coordsOf, geocodeQuery, geocodeFallbacks, stateOf, rankStates, loadVotedIds, shareUrl, authorityEmail, authorityMailto, authorityPostUrl,
+  formatDate, prefersReducedMotion, type Report
 } from './stores';
 
 const NOW = new Date('2026-11-30T12:00:00Z');
@@ -31,6 +31,124 @@ describe('daysOnDisplay', () => {
   it('returns null for a missing or invalid date', () => {
     expect(daysOnDisplay('', NOW)).toBeNull();
     expect(daysOnDisplay('not a date', NOW)).toBeNull();
+  });
+});
+
+describe('oldestOpenDays', () => {
+  it('returns the largest age in the list', () => {
+    const list = [
+      report({ id: '1', created_at: daysAgo(10) }),
+      report({ id: '2', created_at: daysAgo(280) }),
+      report({ id: '3', created_at: daysAgo(2) })
+    ];
+    expect(oldestOpenDays(list, NOW)).toBe(280);
+  });
+  it('returns null for an empty list', () => {
+    expect(oldestOpenDays([], NOW)).toBeNull();
+  });
+  it('returns null when no report has a valid date', () => {
+    const list = [report({ created_at: 'garbage' }), report({ id: '2', created_at: '' })];
+    expect(oldestOpenDays(list, NOW)).toBeNull();
+  });
+  it('ignores invalid dates but keeps the valid ones', () => {
+    const list = [report({ created_at: 'nope' }), report({ id: '2', created_at: daysAgo(5) })];
+    expect(oldestOpenDays(list, NOW)).toBe(5);
+  });
+  it('treats a future date as zero days', () => {
+    expect(oldestOpenDays([report({ created_at: daysAgo(-2) })], NOW)).toBe(0);
+  });
+});
+
+describe('countSince', () => {
+  it('counts the reports from the last days, today included', () => {
+    const list = [
+      report({ id: '1', created_at: daysAgo(0) }),
+      report({ id: '2', created_at: daysAgo(3) }),
+      report({ id: '3', created_at: daysAgo(9) })
+    ];
+    expect(countSince(list, 7, NOW)).toBe(2);
+  });
+  it('includes the boundary exactly and excludes just past it', () => {
+    const justInside = new Date(NOW.getTime() - 7 * 86400000).toISOString();
+    const justOutside = new Date(NOW.getTime() - 7 * 86400000 - 1).toISOString();
+    expect(countSince([report({ created_at: justInside })], 7, NOW)).toBe(1);
+    expect(countSince([report({ created_at: justOutside })], 7, NOW)).toBe(0);
+  });
+  it('skips reports with an invalid date', () => {
+    const list = [report({ created_at: 'bad' }), report({ id: '2', created_at: daysAgo(1) })];
+    expect(countSince(list, 7, NOW)).toBe(1);
+  });
+  it('is zero for an empty list', () => {
+    expect(countSince([], 7, NOW)).toBe(0);
+  });
+});
+
+describe('pickAwards', () => {
+  const list = () => [
+    report({ id: 'old', created_at: daysAgo(300), severity: 2, votes: 5 }),
+    report({ id: 'deep', created_at: daysAgo(10), severity: 8, votes: 1 }),
+    report({ id: 'star', created_at: daysAgo(5), severity: 3, votes: 9 }),
+    report({ id: 'mid', created_at: daysAgo(50), severity: 5, votes: 40 })
+  ];
+  it('picks the oldest, deepest and rising star in that order', () => {
+    const awards = pickAwards(list(), new Set(), NOW);
+    expect(awards.map(a => a.kind)).toEqual(['old', 'deep', 'rising']);
+    expect(awards.map(a => a.data.id)).toEqual(['old', 'deep', 'star']);
+  });
+  it('only counts the last 30 days for the rising star', () => {
+    // "mid" has the most hits but is 50 days old
+    expect(pickAwards(list(), new Set(), NOW).find(a => a.kind === 'rising')?.data.id).toBe('star');
+    const edge = [report({ id: 'edge', created_at: daysAgo(30), votes: 3 }), report({ id: 'past', created_at: daysAgo(31), votes: 99 })];
+    expect(pickAwards(edge, new Set(['past']), NOW).find(a => a.kind === 'rising')).toBeUndefined();
+    expect(pickAwards([...edge, report({ id: 'x', created_at: daysAgo(400) }), report({ id: 'y', severity: 8, created_at: daysAgo(200) })], new Set(['past']), NOW)
+      .find(a => a.kind === 'rising')?.data.id).toBe('edge');
+  });
+  it('gives no rising star when no recent report has a hit', () => {
+    const l = [
+      report({ id: 'a', created_at: daysAgo(300) }),
+      report({ id: 'b', created_at: daysAgo(200), severity: 8 }),
+      report({ id: 'c', created_at: daysAgo(2), votes: 0 })
+    ];
+    expect(pickAwards(l, new Set(), NOW).map(a => a.kind)).toEqual(['old', 'deep']);
+  });
+  it('breaks a rising tie by the newer report', () => {
+    const l = [
+      report({ id: 'a', created_at: daysAgo(300) }),
+      report({ id: 'b', created_at: daysAgo(200), severity: 8 }),
+      report({ id: 'older', created_at: daysAgo(9), votes: 4 }),
+      report({ id: 'newer', created_at: daysAgo(3), votes: 4 })
+    ];
+    expect(pickAwards(l, new Set(), NOW).find(a => a.kind === 'rising')?.data.id).toBe('newer');
+  });
+  it('skips the excluded ids', () => {
+    const awards = pickAwards(list(), new Set(['old', 'deep', 'star']), NOW);
+    expect(awards.map(a => a.kind)).toEqual(['old']);
+    expect(awards[0].data.id).toBe('mid');
+  });
+  it('compares ids as strings', () => {
+    const l = [
+      report({ id: 42 as unknown as string, created_at: daysAgo(1) }),
+      report({ id: '7', created_at: daysAgo(2) })
+    ];
+    const awards = pickAwards(l, new Set(['42']), NOW);
+    expect(awards.map(a => String(a.data.id))).toEqual(['7']);
+  });
+  it('never gives one report two awards', () => {
+    const awards = pickAwards([report({ id: 'one', created_at: daysAgo(3), severity: 8, votes: 99 })], new Set(), NOW);
+    expect(awards.map(a => a.kind)).toEqual(['old']);
+    expect(awards[0].data.id).toBe('one');
+  });
+  it('breaks a deep tie by more votes', () => {
+    const l = [
+      report({ id: 'a', created_at: daysAgo(5), severity: 8, votes: 3 }),
+      report({ id: 'b', created_at: daysAgo(4), severity: 8, votes: 7 })
+    ];
+    const awards = pickAwards(l, new Set(), NOW);
+    expect(awards.find(a => a.kind === 'deep')?.data.id).toBe('b');
+  });
+  it('leaves out awards with no report left for them', () => {
+    expect(pickAwards([], new Set(), NOW)).toEqual([]);
+    expect(pickAwards([report({ id: '1' })], new Set(), NOW).map(a => a.kind)).toEqual(['old']);
   });
 });
 
@@ -84,10 +202,18 @@ describe('getDisplayLocation', () => {
     expect(getDisplayLocation('Dwarahat, Uttarakhand 263653')).toBe('Dwarahat, Uttarakhand');
     expect(getDisplayLocation({ lat: 1, lng: 2, name: 'Dehradun, Uttarakhand' })).toBe('Dehradun, Uttarakhand');
   });
-  it('returns a single part as it is, keeping the casing the user typed', () => {
+  it('starts each returned part with a capital letter, keeping the rest as typed', () => {
+    expect(getDisplayLocation('bhopal')).toBe('Bhopal');
+    expect(getDisplayLocation('malad east, mumbai')).toBe('Malad east, Mumbai');
+    expect(getDisplayLocation('dwarahat, uttarakhand')).toBe('Dwarahat, Uttarakhand');
+    expect(getDisplayLocation('virbhadra, malviya nagar, rishikesh, uttarakhand, india')).toBe('Virbhadra, Rishikesh');
+  });
+  it('leaves a part that starts with a non-letter unchanged', () => {
+    expect(getDisplayLocation('#5 road, mumbai')).toBe('#5 road, Mumbai');
+  });
+  it('returns a single part with its first letter capitalised', () => {
     expect(getDisplayLocation('Samana ')).toBe('Samana');
-    expect(getDisplayLocation({ lat: 1, lng: 2, name: 'Andheri' })).toBe('Andheri');
-    expect(getDisplayLocation('dwarahat, uttarakhand')).toBe('dwarahat, Uttarakhand');
+    expect(getDisplayLocation({ lat: 1, lng: 2, name: 'andheri' })).toBe('Andheri');
   });
   it('returns a lone state name, or just the first part when both ends match', () => {
     expect(getDisplayLocation('Goa')).toBe('Goa');
@@ -274,55 +400,6 @@ describe('prefersReducedMotion', () => {
   });
 });
 
-describe('sortReports', () => {
-  const mumbai = { lat: 19.076, lng: 72.8777 };
-  it('sorts by most hits first and breaks ties by newer first', () => {
-    const list = [
-      report({ id: '1', votes: 5, created_at: daysAgo(10) }),
-      report({ id: '2', votes: 9, created_at: daysAgo(5) }),
-      report({ id: '3', votes: 9, created_at: daysAgo(2) }),
-      report({ id: '4', votes: 1, created_at: daysAgo(1) })
-    ];
-    expect(sortReports(list, 'votes', null).map(r => r.id)).toEqual(['3', '2', '1', '4']);
-  });
-  it('sorts newest first by default', () => {
-    const list = [
-      report({ id: '1', created_at: daysAgo(10) }),
-      report({ id: '2', created_at: daysAgo(2) })
-    ];
-    expect(sortReports(list, 'recent', null).map(r => r.id)).toEqual(['2', '1']);
-  });
-  it('returns an empty list as it is', () => {
-    expect(sortReports([], 'votes', null)).toEqual([]);
-  });
-  it('falls back to newest first for nearest without coordinates', () => {
-    const list = [
-      report({ id: '1', created_at: daysAgo(10), location: { lat: 19.1, lng: 72.8 } }),
-      report({ id: '2', created_at: daysAgo(2), location: { lat: 28.6, lng: 77.2 } })
-    ];
-    expect(sortReports(list, 'nearest', null).map(r => r.id)).toEqual(['2', '1']);
-  });
-  it('sorts by distance and puts reports without coordinates last', () => {
-    const list = [
-      report({ id: 'far', location: { lat: 28.6, lng: 77.2 } }),
-      report({ id: 'none', location: 'Goregaon, Mumbai' }),
-      report({ id: 'near', location: { lat: 19.2, lng: 72.9 } })
-    ];
-    expect(sortReports(list, 'nearest', mumbai).map(r => r.id)).toEqual(['near', 'far', 'none']);
-  });
-  it('returns a new array and does not mutate the input', () => {
-    const list = [
-      report({ id: '1', votes: 1 }),
-      report({ id: '2', votes: 9 })
-    ];
-    const before = [...list];
-    const sorted = sortReports(list, 'votes', null);
-    expect(sorted).not.toBe(list);
-    expect(sorted.map(r => r.id)).toEqual(['2', '1']);
-    expect(list).toEqual(before);
-  });
-});
-
 describe('loadVotedIds', () => {
   it('merges saved ids with potholes voted under the old count system', () => {
     const ids = loadVotedIds('[116, "115"]', '{"113": 3, "114": 0}');
@@ -397,25 +474,5 @@ describe('formatDate', () => {
   it('says Unknown for a missing or invalid date', () => {
     expect(formatDate('', NOW)).toBe('Unknown');
     expect(formatDate('not a date', NOW)).toBe('Unknown');
-  });
-});
-
-describe('distanceKm', () => {
-  it('returns 0 for the same point', () => {
-    const p = { lat: 19.076, lng: 72.8777 };
-    expect(distanceKm(p, p)).toBe(0);
-  });
-
-  it('measures a known short distance roughly', () => {
-    // Mumbai to Pune is about 120 km straight-line
-    const d = distanceKm({ lat: 19.076, lng: 72.8777 }, { lat: 18.5204, lng: 73.8567 });
-    expect(d).toBeGreaterThan(100);
-    expect(d).toBeLessThan(140);
-  });
-
-  it('is symmetric', () => {
-    const a = { lat: 12.9716, lng: 77.5946 };
-    const b = { lat: 13.0827, lng: 80.2707 };
-    expect(distanceKm(a, b)).toBeCloseTo(distanceKm(b, a), 6);
   });
 });

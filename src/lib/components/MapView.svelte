@@ -3,6 +3,8 @@
   import { getSizeFromSeverity, getDisplayLocation, geocodeQuery, geocodeFallbacks, coordsOf, type Report } from '$lib/stores';
 
   export let reports: Report[];
+  // false for a still preview: no zoom buttons, dragging, wheel or keyboard zoom
+  export let interactive = true;
 
   let mapContainer: HTMLDivElement;
   let L: any;
@@ -81,10 +83,14 @@
       }
     }
     pinCount = markers.size;
-    // Show every pin until the person moves the map themselves
-    if (added && !userMoved && markers.size > 0) {
-      map.fitBounds(cluster.getBounds(), { padding: [48, 48], maxZoom: 13 });
-    }
+    if (added) fitAll();
+  }
+
+  // Show every pin until the person moves the map themselves. Also called when the box
+  // resizes, since a fit done before the box has its final size zooms out too far.
+  function fitAll() {
+    if (userMoved || markers.size === 0) return;
+    map.fitBounds(cluster.getBounds(), { padding: [32, 32], maxZoom: 13 });
   }
 
   // Names attempted since this map opened — one shot per name per session
@@ -153,8 +159,13 @@
         shadowUrl: `${PIN_IMAGES}/marker-shadow.png`,
       });
 
-      map = L.map(mapContainer).setView([20.5937, 78.9629], 5);
+      map = L.map(mapContainer, interactive ? {} : {
+        zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
+        boxZoom: false, keyboard: false, touchZoom: false
+      }).setView([20.5937, 78.9629], 5);
       map.on('dragstart', () => (userMoved = true));
+      mapContainer.addEventListener('wheel', () => (userMoved = true), { passive: true });
+      map.on('dblclick', () => (userMoved = true));
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors'
       }).addTo(map);
@@ -172,7 +183,10 @@
           });
         }
       }).addTo(map);
-      resizeObserver = new ResizeObserver(() => map.invalidateSize());
+      resizeObserver = new ResizeObserver(() => {
+        map.invalidateSize();
+        fitAll();
+      });
       resizeObserver.observe(mapContainer);
     })();
 
