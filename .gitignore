@@ -27,6 +27,7 @@ training/
 
 # Local Claude Code settings
 .claude/
+AGENTS.md
 
 # Vibe working files
 .vibe-tasks/
