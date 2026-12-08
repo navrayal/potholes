@@ -17,20 +17,18 @@
 <!-- One fixed-height anatomy: photo with caption overlay, then a single strip.
      No variable text, so every card in a row lines up. -->
 <article class="group relative flex flex-col border-2 border-ink/15 bg-card transition-[border-color,transform,box-shadow] duration-200 hover:-translate-y-1 hover:border-ink hover:shadow-[6px_6px_0_rgb(var(--sign))] active:translate-y-0 active:shadow-none">
-  <div class="relative">
-    <div class="overflow-hidden">
-      <div class="transition-transform duration-500 ease-out group-hover:scale-[1.04]">
-        <ExhibitPhoto src={imageAt(data.image_url, 600, 450)} aspect="aspect-[4/3]" />
-      </div>
+  <div class="photo-frame relative aspect-[4/3] w-full overflow-hidden">
+    <div class="h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.04]">
+      <ExhibitPhoto src={imageAt(data.image_url, 600, 450)} aspect="h-full w-full" />
     </div>
 
-    <!-- Depth tag -->
-    <span class="absolute left-0 top-0 bg-ink px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-gallery" aria-hidden="true">
+    <!-- Depth tag, aligned to the photo edge -->
+    <span class="absolute bg-ink px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-gallery" style="top: var(--photo-mat); left: var(--photo-mat);" aria-hidden="true">
       Depth {sizeInfo.level}/8
     </span>
 
-    <!-- Caption bar, sitting on the photo -->
-    <div class="absolute inset-x-0 bottom-0 flex items-baseline justify-between gap-2 bg-ink/85 px-3 py-2 backdrop-blur-[2px]">
+    <!-- Caption bar, aligned to the photo edge -->
+    <div class="absolute flex items-baseline justify-between gap-2 bg-ink/85 px-3 py-2 backdrop-blur-[2px]" style="inset-inline: var(--photo-mat); bottom: var(--photo-mat);">
       <h3 class="min-w-0 truncate font-display text-sm font-bold text-gallery">
         {getDisplayLocation(data.location)}
       </h3>

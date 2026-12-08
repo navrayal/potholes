@@ -30,9 +30,9 @@
     {award.title}
   </span>
 
-  <div class="overflow-hidden">
-    <div class="transition-transform duration-500 ease-out group-hover:scale-[1.04]">
-      <ExhibitPhoto src={imageAt(data.image_url, 500, 375)} aspect="aspect-[4/3]" />
+  <div class="photo-frame aspect-[4/3] w-full overflow-hidden">
+    <div class="h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.04]">
+      <ExhibitPhoto src={imageAt(data.image_url, 500, 375)} aspect="h-full w-full" />
     </div>
   </div>
 

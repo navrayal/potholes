@@ -37,7 +37,7 @@
 </script>
 
 <section bind:this={section} class="border-b-2 border-ink/10">
-  <div class="mx-auto grid w-full max-w-6xl items-start gap-10 px-5 pb-14 pt-10 sm:px-8 sm:pt-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-12 lg:pb-20">
+  <div class="mx-auto grid w-full max-w-6xl gap-10 px-5 pb-14 pt-10 sm:px-8 sm:pt-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-12 lg:pb-20">
     <div>
       <p class="font-mono text-xs font-bold uppercase tracking-[0.3em] text-sign-ink">A crowdsourced gallery</p>
       <h1 class="mt-4 font-display text-[clamp(2.6rem,6vw,5rem)] font-bold leading-[1.02] tracking-[-0.025em]">
@@ -74,19 +74,21 @@
       {/if}
     </div>
 
-    <!-- The most-hit pothole, presented as an exhibit tile with two runners-up -->
-    <div class="fan-enter" style="animation-delay: 200ms;">
-      <div class="grid grid-cols-3 grid-rows-[1.4fr_1fr] gap-3 sm:gap-4">
+    <!-- The most-hit pothole as an exhibit tile, with #2 and #3 below -->
+    <div class="fan-enter lg:h-full" style="animation-delay: 200ms;">
+      <div class="flex flex-col gap-3 sm:gap-4 lg:gap-7 lg:h-full">
         {#if featured}
           {@const sizeInfo = getSizeFromSeverity(featured.severity)}
           {@const days = daysOnDisplay(featured.created_at)}
           <button
             type="button"
             on:click={() => onSelect(featured)}
-            class="group relative col-span-3 border-2 border-ink text-left shadow-[8px_8px_0_rgb(var(--sign))] transition-transform duration-200 ease-out active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign hover:-translate-y-1"
+            class="group relative border-2 border-ink bg-card text-left shadow-[8px_8px_0_rgb(var(--sign))] transition-transform duration-200 ease-out active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign hover:-translate-y-1 lg:min-h-0 lg:flex lg:flex-1 lg:flex-col"
           >
             <span class="absolute left-0 top-0 z-10 bg-sign px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-ink">#1 most hit</span>
-            <img src={imageAt(featured.image_url, 800, 560)} alt="" class="aspect-[10/7] w-full bg-raised object-cover" />
+            <div class="photo-frame aspect-[10/7] w-full lg:aspect-auto lg:min-h-0 lg:flex-1">
+              <img src={imageAt(featured.image_url, 800, 560)} alt="" class="h-full w-full bg-raised object-cover" />
+            </div>
             <Plaque
               code="Exhibit Nº {featured.id}"
               lines={[
@@ -98,7 +100,7 @@
             />
           </button>
         {:else}
-          <div class="col-span-3 border-2 border-ink/15 motion-safe:animate-pulse" role="presentation">
+          <div class="border-2 border-ink/15 motion-safe:animate-pulse" role="presentation">
             <div class="relative">
               <div class="shimmer aspect-[10/7] w-full bg-raised"></div>
               <div class="absolute inset-x-0 bottom-0 bg-ink/20 px-4 py-3"><div class="shimmer h-5 w-2/3 bg-raised"></div></div>
@@ -106,37 +108,35 @@
           </div>
         {/if}
 
-        {#each [0, 1] as i}
-          {@const item = runnersUp[i] ?? null}
-          <svelte:element
-            this={item ? 'button' : 'div'}
-            type={item ? 'button' : undefined}
-            on:click={() => item && onSelect(item)}
-            role={item ? undefined : 'presentation'}
-            class="group relative border-2 {item ? 'border-ink/15 transition-[border-color,transform] duration-200 hover:border-ink hover:-translate-y-0.5 active:translate-y-0 focus-visible:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign' : 'border-ink/10 motion-safe:animate-pulse'} text-left"
-          >
-            {#if item}
-              <span class="absolute left-0 top-0 z-10 bg-ink px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-gallery">#{i + 2}</span>
-              <img src={imageAt(item.image_url, 400, 300)} alt="" class="aspect-[4/3] w-full bg-raised object-cover" />
-              <span class="absolute inset-x-0 bottom-0 block bg-ink/85 px-2.5 py-2 backdrop-blur-[2px]">
-                <span class="block truncate font-display text-xs font-bold uppercase text-gallery">{getDisplayLocation(item.location)}</span>
-                <span class="block font-mono text-[10px] font-bold tabular-nums text-sign">{item.votes.toLocaleString('en-IN')} hits</span>
-              </span>
-            {:else}
-              <div class="shimmer aspect-[4/3] w-full bg-raised"></div>
-            {/if}
-          </svelte:element>
-        {/each}
-
-        <!-- The empty slot on the table: your report goes here -->
-        <button
-          type="button"
-          on:click={onReport}
-          class="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-sign/60 bg-sign/5 p-3 text-left transition-colors hover:border-sign hover:bg-sign/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
-        >
-          <Camera size={20} strokeWidth={2} class="text-sign-ink" aria-hidden="true" />
-          <span class="text-center font-mono text-[10px] font-bold uppercase leading-tight tracking-[0.12em] text-sign-ink">Report<br />yours</span>
-        </button>
+        <div class="grid grid-cols-2 gap-3 sm:gap-4">
+          {#each [0, 1] as i}
+            {@const item = runnersUp[i] ?? null}
+            <svelte:element
+              this={item ? 'button' : 'div'}
+              type={item ? 'button' : undefined}
+              on:click={() => item && onSelect(item)}
+              role={item ? undefined : 'presentation'}
+              class="group relative block w-full border-2 border-ink/15 bg-card text-left transition-[border-color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign {item ? 'hover:border-ink hover:-translate-y-0.5 active:translate-y-0' : 'border-ink/10 motion-safe:animate-pulse'}"
+            >
+              {#if item}
+                <div class="photo-frame">
+                  <img src={imageAt(item.image_url, 400, 300)} alt="" class="block h-36 w-full object-cover sm:h-44" />
+                </div>
+                <span class="block bg-ink px-3 py-2">
+                  <span class="block truncate font-display text-xs font-bold text-gallery">{getDisplayLocation(item.location)}</span>
+                  <span class="block font-mono text-[10px] font-bold tabular-nums text-sign">{item.votes.toLocaleString('en-IN')} hits</span>
+                </span>
+                <span class="absolute left-3 top-3 z-10 bg-ink px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-gallery">#{i + 2}</span>
+              {:else}
+                <div class="shimmer h-40 w-full bg-raised"></div>
+                <div class="space-y-1.5 px-3 py-2">
+                  <div class="shimmer h-3.5 w-3/4 bg-raised"></div>
+                  <div class="shimmer h-3 w-1/3 bg-raised"></div>
+                </div>
+              {/if}
+            </svelte:element>
+          {/each}
+        </div>
       </div>
     </div>
   </div>
