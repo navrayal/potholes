@@ -5,7 +5,8 @@
   export let aspect = 'aspect-[4/3]';
   export let lazy = true;
 
-  const fallback = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect fill="%23e9e5db" width="400" height="300"/><text fill="%23736d63" font-family="sans-serif" font-size="20" x="50%" y="50%" dominant-baseline="middle" text-anchor="middle">Photo missing</text></svg>';
+  // Shown when a photo fails to load; the colours match the road and chalk tokens in app.css
+  const fallback = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect fill="%231c1d1f" width="400" height="300"/><text fill="%23c9c5bc" font-family="sans-serif" font-size="20" x="50%" y="50%" dominant-baseline="middle" text-anchor="middle">Photo missing</text></svg>';
 
   let el: HTMLImageElement;
   let loaded = false;
@@ -20,7 +21,7 @@
   bind:this={el}
   {src}
   alt=""
-  class="{aspect} w-full bg-raised object-cover transition-opacity duration-500 motion-safe:{loaded ? 'opacity-100' : 'opacity-0'}"
+  class="photo {aspect} w-full transition-opacity duration-500 motion-safe:{loaded ? 'opacity-100' : 'opacity-0'}"
   loading={lazy ? 'lazy' : 'eager'}
   on:load={() => loaded = true}
   on:error={(e) => {

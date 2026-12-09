@@ -1,26 +1,41 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { getSizeFromSeverity, getDisplayLocation, geocodeQuery, geocodeFallbacks, coordsOf, type Report } from '$lib/stores';
+  import { tokenHex } from '$lib/theme';
+  import { loadMappls } from '$lib/mappls';
+  import { geometryBounds, shadeStates, pinPoints, type Bounds } from '$lib/mapdata';
 
   export let reports: Report[];
   // false for a still preview: no zoom buttons, dragging, wheel or keyboard zoom
   export let interactive = true;
 
+  // Zoomed out, states are shaded by how many potholes they have, with the number on them.
+  // From PIN_ZOOM in, the individual pins show instead.
+  const PIN_ZOOM = 7;
+  // The map's own font, used for the count on a group of pins
+  const COUNT_FONT = ['Open Sans Bold'];
+
   let mapContainer: HTMLDivElement;
-  let L: any;
+  let gl: any; // Mappls's MapLibre build: Popup, Marker
   let map: any;
-  let cluster: any;
+  let ready = false;
+  let failed = false;
   let destroyed = false;
   let userMoved = false;
+  let showingPins = false;
   let pinCount: number | null = null;
   let geocoding = false;
-  const markers = new Map<string, any>();
-  const PIN_IMAGES = 'https://unpkg.com/leaflet@1.9.4/dist/images';
+  let stateShapes: any = null;
+  let indiaBounds: Bounds | null = null;
+  let labelMarkers: any[] = [];
+  // Each pin's report and whether its spot was placed from the address
+  let pinned = new Map<string, { report: Report; approx: boolean }>();
 
   // Addresses already looked up on OpenStreetMap; null means no match was found
   const GEOCODE_KEY = 'geocode_cache_v2';
   let geocoded: Record<string, { lat: number; lng: number } | null> = {};
 
+  // Spreads pins at the same address a little, so each one can be clicked
   const getOffset = (id: string) => {
     let hash = 0;
     const str = String(id || '0');
@@ -45,52 +60,177 @@
     const box = document.createElement('div');
     const name = document.createElement('strong');
     name.textContent = getDisplayLocation(r.location);
+    // The same dot-separated fact line as the cards (styled by .meta-list in app.css)
     const details = document.createElement('div');
-    details.textContent = `${getSizeFromSeverity(r.severity).label} • ${r.votes} ${r.votes === 1 ? 'hit' : 'hits'}`;
+    details.className = 'meta-list';
+    for (const text of [getSizeFromSeverity(r.severity).name, `${r.votes} ${r.votes === 1 ? 'hit' : 'hits'}`]) {
+      const part = document.createElement('span');
+      part.textContent = text;
+      details.append(part);
+    }
     box.append(name, details);
     if (approx) {
       const note = document.createElement('div');
-      note.style.opacity = '0.7';
+      note.className = 'map-popup-note';
       note.textContent = 'Approximate spot, placed from the address';
       box.append(note);
     }
     return box;
   }
 
-  function updateMarkers(list: Report[]) {
-    const seen = new Set<string>();
-    let added = false;
-    for (const r of list) {
-      const pin = pinFor(r);
-      if (!pin) continue;
-      const id = String(r.id);
-      seen.add(id);
-      let marker = markers.get(id);
-      if (marker) {
-        marker.setPopupContent(popupContent(r, pin.approx));
-      } else {
-        const [offLat, offLng] = getOffset(r.id);
-        marker = L.marker([pin.lat + offLat, pin.lng + offLng]).bindPopup(popupContent(r, pin.approx));
-        cluster.addLayer(marker);
-        markers.set(id, marker);
-        added = true;
-      }
-    }
-    for (const [id, marker] of markers) {
-      if (!seen.has(id)) {
-        cluster.removeLayer(marker);
-        markers.delete(id);
-      }
-    }
-    pinCount = markers.size;
-    if (added) fitAll();
+  function stateTooltip(name: string, count: number) {
+    const box = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = name;
+    const detail = document.createElement('div');
+    detail.textContent = count === 0 ? 'No potholes yet' : `${count.toLocaleString('en-IN')} ${count === 1 ? 'pothole' : 'potholes'}`;
+    box.append(title, detail);
+    return box;
   }
 
-  // Show every pin until the person moves the map themselves. Also called when the box
+  // Shade each state by its number of reports and write the number on it
+  function updateStates(list: Report[]) {
+    if (!ready || !stateShapes) return;
+    const data = shadeStates(stateShapes, list);
+    map.getSource('states').setData(data);
+    labelMarkers.forEach(m => m.remove());
+    labelMarkers = [];
+    for (const f of data.features) {
+      if (f.properties.count === 0) continue;
+      const label = document.createElement('span');
+      label.className = 'state-count';
+      label.textContent = f.properties.count.toLocaleString('en-IN');
+      labelMarkers.push(new gl.Marker({ element: label }).setLngLat([f.properties.lx, f.properties.ly]).addTo(map));
+    }
+    applyZoomMode();
+  }
+
+  function updatePins(list: Report[]) {
+    if (!ready) return;
+    const next = new Map<string, { report: Report; approx: boolean }>();
+    const data = pinPoints(list, r => {
+      const pin = pinFor(r);
+      if (!pin) return null;
+      next.set(String(r.id), { report: r, approx: pin.approx });
+      const [offLat, offLng] = getOffset(String(r.id));
+      return { lat: pin.lat + offLat, lng: pin.lng + offLng };
+    });
+    pinned = next;
+    map.getSource('pins').setData(data);
+    pinCount = data.features.length;
+  }
+
+  // The state numbers are page elements, so they are hidden by hand once the pins take over
+  function applyZoomMode() {
+    showingPins = map.getZoom() >= PIN_ZOOM;
+    for (const m of labelMarkers) m.getElement().style.display = showingPins ? 'none' : '';
+  }
+
+  // Show all of India until the person moves the map themselves. Also called when the box
   // resizes, since a fit done before the box has its final size zooms out too far.
   function fitAll() {
-    if (userMoved || markers.size === 0) return;
-    map.fitBounds(cluster.getBounds(), { padding: [32, 32], maxZoom: 13 });
+    if (userMoved || !indiaBounds) return;
+    map.fitBounds(indiaBounds, { padding: 12, animate: false });
+  }
+
+  // Zoom to a clicked state, at least far enough in for its pins to show
+  function zoomToState(geometry: any) {
+    const bounds = geometryBounds(geometry);
+    if (!bounds) return;
+    userMoved = true;
+    const camera = map.cameraForBounds(bounds, { padding: 24 });
+    if (!camera) return;
+    map.easeTo({ center: camera.center, zoom: Math.min(12, Math.max(PIN_ZOOM, camera.zoom)) });
+  }
+
+  // The yellow diamond road-sign pin, drawn once at double size for sharp screens
+  function diamondImage() {
+    const size = 60;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext('2d')!;
+    ctx.translate(size / 2, size / 2);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = tokenHex('sign', '#f6c400');
+    ctx.strokeStyle = tokenHex('tar', '#111111');
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(-19, -19, 38, 38, 6);
+    ctx.fill();
+    ctx.stroke();
+    return ctx.getImageData(0, 0, size, size);
+  }
+
+  function addLayers() {
+    const sign = tokenHex('sign', '#f6c400');
+    const tar = tokenHex('tar', '#111111');
+    map.addImage('pothole-pin', diamondImage(), { pixelRatio: 2 });
+
+    map.addSource('states', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({
+      id: 'states-fill', type: 'fill', source: 'states', maxzoom: PIN_ZOOM,
+      paint: { 'fill-color': sign, 'fill-opacity': ['get', 'opacity'] }
+    });
+    map.addLayer({
+      id: 'states-line', type: 'line', source: 'states', maxzoom: PIN_ZOOM,
+      paint: { 'line-color': tar, 'line-width': 1, 'line-opacity': 0.45 }
+    });
+
+    // Pins close together become one pin with a count; clicking it zooms in until they separate
+    map.addSource('pins', {
+      type: 'geojson', data: { type: 'FeatureCollection', features: [] },
+      cluster: true, clusterRadius: 40, clusterMaxZoom: 14
+    });
+    map.addLayer({
+      id: 'pin-groups', type: 'symbol', source: 'pins', minzoom: PIN_ZOOM, filter: ['has', 'point_count'],
+      layout: {
+        'icon-image': 'pothole-pin', 'icon-size': 1.15, 'icon-allow-overlap': true,
+        'text-field': ['get', 'point_count_abbreviated'], 'text-font': COUNT_FONT, 'text-size': 12,
+        'text-offset': [1.1, -1.1], 'text-allow-overlap': true
+      },
+      paint: { 'text-color': sign, 'text-halo-color': tar, 'text-halo-width': 3 }
+    });
+    map.addLayer({
+      id: 'pin-points', type: 'symbol', source: 'pins', minzoom: PIN_ZOOM, filter: ['!', ['has', 'point_count']],
+      layout: { 'icon-image': 'pothole-pin', 'icon-allow-overlap': true }
+    });
+  }
+
+  function addInteractions() {
+    // Hovering a state shows its name and count
+    const tip = new gl.Popup({ closeButton: false, closeOnClick: false, offset: 12, className: 'state-tooltip' });
+    map.on('mousemove', 'states-fill', (e: any) => {
+      const f = e.features?.[0];
+      if (!f) return;
+      tip.setLngLat(e.lngLat).setDOMContent(stateTooltip(f.properties.name, Number(f.properties.count))).addTo(map);
+    });
+    map.on('mouseleave', 'states-fill', () => tip.remove());
+    map.on('click', 'states-fill', (e: any) => {
+      tip.remove();
+      if (e.features?.[0]) zoomToState(e.features[0].geometry);
+    });
+
+    map.on('click', 'pin-points', (e: any) => {
+      const f = e.features?.[0];
+      const hit = f && pinned.get(String(f.properties.id));
+      if (!hit) return;
+      new gl.Popup({ offset: 14, maxWidth: '260px' })
+        .setLngLat(f.geometry.coordinates)
+        .setDOMContent(popupContent(hit.report, hit.approx))
+        .addTo(map);
+    });
+    map.on('click', 'pin-groups', (e: any) => {
+      const f = e.features?.[0];
+      if (!f) return;
+      map.getSource('pins').getClusterExpansionZoom(f.properties.cluster_id, (err: any, zoom: number) => {
+        if (!err) map.easeTo({ center: f.geometry.coordinates, zoom });
+      });
+    });
+
+    for (const layer of ['states-fill', 'pin-points', 'pin-groups']) {
+      map.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'));
+      map.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''));
+    }
   }
 
   // Names attempted since this map opened — one shot per name per session
@@ -126,13 +266,14 @@
       attempted.add(query);
       geocoded = { ...geocoded, [query]: found };
       localStorage.setItem(GEOCODE_KEY, JSON.stringify(geocoded));
-      if (map) updateMarkers(reports);
+      updatePins(reports);
     }
     geocoding = false;
   }
 
-  $: if (map) {
-    updateMarkers(reports);
+  $: if (ready) {
+    updatePins(reports);
+    updateStates(reports);
     geocodeMissing(reports);
   }
 
@@ -143,96 +284,96 @@
     } catch {}
 
     (async () => {
-      const leaflet = (await import('leaflet')).default;
-      await import('leaflet/dist/leaflet.css');
-      // The clustering plugin reads Leaflet from window, so it must be set before the plugin loads
-      (window as any).L = leaflet;
-      await import('leaflet.markercluster');
-      await import('leaflet.markercluster/dist/MarkerCluster.css');
-      if (destroyed) return;
-      L = leaflet;
+      try {
+        const [mappls, shapes] = await Promise.all([
+          loadMappls(),
+          fetch('/india-states.json').then(res => (res.ok ? res.json() : null)).catch(() => null)
+        ]);
+        if (destroyed) return;
+        gl = (window as any).mapplsgl;
+        stateShapes = shapes;
+        indiaBounds = shapes ? geometryBounds({ coordinates: shapes.features.map((f: any) => f.geometry?.coordinates) }) : null;
 
-      delete (L.Icon.Default.prototype as any)._getIconUrl;
-      L.Icon.Default.mergeOptions({
-        iconRetinaUrl: `${PIN_IMAGES}/marker-icon-2x.png`,
-        iconUrl: `${PIN_IMAGES}/marker-icon.png`,
-        shadowUrl: `${PIN_IMAGES}/marker-shadow.png`,
-      });
+        // The SDK finds its box by id
+        mapContainer.id ||= `pothole-map-${Math.random().toString(36).slice(2)}`;
+        map = new mappls.Map(mapContainer.id, {
+          center: { lat: 22.5, lng: 80 },
+          zoom: 4,
+          zoomControl: interactive,
+          fullscreenControl: false,
+          location: false,
+          geolocation: false,
+          scaleControl: false,
+          clickableIcons: false
+        });
+        await new Promise<void>(resolve => map.on('load', () => resolve()));
+        if (destroyed) return;
 
-      map = L.map(mapContainer, interactive ? {} : {
-        zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false,
-        boxZoom: false, keyboard: false, touchZoom: false
-      }).setView([20.5937, 78.9629], 5);
-      map.on('dragstart', () => (userMoved = true));
-      mapContainer.addEventListener('wheel', () => (userMoved = true), { passive: true });
-      map.on('dblclick', () => (userMoved = true));
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors'
-      }).addTo(map);
-      // Pins close together become one pin with a count; clicking it zooms in until they separate
-      cluster = L.markerClusterGroup({
-        showCoverageOnHover: false,
-        maxClusterRadius: 40,
-        iconCreateFunction: (group: any) => {
-          const count = group.getChildCount();
-          return L.divIcon({
-            html: `<img src="${PIN_IMAGES}/marker-icon-2x.png" alt=""><span>${count}</span>`,
-            className: 'pin-cluster',
-            iconSize: L.point(25, 41),
-            iconAnchor: L.point(12, 41)
-          });
+        if (!interactive) {
+          for (const handler of ['dragPan', 'scrollZoom', 'boxZoom', 'dragRotate', 'keyboard', 'doubleClickZoom', 'touchZoomRotate']) {
+            map[handler]?.disable();
+          }
         }
-      }).addTo(map);
-      resizeObserver = new ResizeObserver(() => {
-        map.invalidateSize();
+        addLayers();
+        if (interactive) addInteractions();
+        map.on('zoom', applyZoomMode);
+        map.on('dragstart', () => (userMoved = true));
+        map.on('wheel', () => (userMoved = true));
+        map.on('dblclick', () => (userMoved = true));
         fitAll();
-      });
-      resizeObserver.observe(mapContainer);
+        ready = true;
+
+        resizeObserver = new ResizeObserver(() => {
+          map.resize();
+          fitAll();
+        });
+        resizeObserver.observe(mapContainer);
+      } catch (err) {
+        console.error('Map failed:', err);
+        failed = true;
+      }
     })();
 
     return () => {
       destroyed = true;
       resizeObserver?.disconnect();
+      labelMarkers.forEach(m => m.remove());
       map?.remove();
     };
   });
 </script>
 
-<!-- isolate keeps Leaflet's high z-index values below the header and pop-up windows -->
-<div class="relative isolate h-full w-full overflow-hidden rounded-none border-2 border-ink/15">
+<!-- isolate keeps the map's high z-index values below the header and pop-up windows -->
+<div class="relative isolate h-full w-full overflow-hidden">
   <div bind:this={mapContainer} class="h-full w-full" role="region" aria-label="Map of reported potholes"></div>
-  {#if geocoding || pinCount === 0}
-    <p class="pointer-events-none absolute inset-x-3 bottom-8 z-[500] mx-auto max-w-sm rounded-none border-2 border-ink bg-card px-4 py-2 text-center text-sm text-ink shadow-sm ring-1 ring-ink/10" role="status">
+  {#if failed}
+    <p class="absolute inset-0 flex items-center justify-center bg-gallery px-6 text-center text-ink-2" role="status">
+      Couldn't load the map. Try again later.
+    </p>
+  {:else if showingPins && (geocoding || pinCount === 0)}
+    <p class="pointer-events-none absolute inset-x-3 bottom-8 z-[500] mx-auto max-w-sm rounded-md border-2 border-ink bg-card px-4 py-2 text-center text-sm text-ink shadow-sm ring-1 ring-ink/10" role="status">
       {geocoding ? 'Placing potholes on the map…' : 'None of these reports have a map location yet.'}
     </p>
+  {/if}
+  {#if ready && !showingPins}
+    <p class="pointer-events-none absolute bottom-1 right-2 z-[500] text-[12px] text-ink-3">States: DataMeet</p>
   {/if}
 </div>
 
 <style>
-  /* A group of pins: the usual pin with a small round count in its top corner */
-  :global(.pin-cluster) {
-    background: none;
-    border: none;
-  }
-  :global(.pin-cluster img) {
-    display: block;
-    width: 25px;
-    height: 41px;
-  }
-  :global(.pin-cluster span) {
-    position: absolute;
-    top: -6px;
-    right: -9px;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 5px;
-    border-radius: 9999px;
-    background: #fff;
-    color: #1c1917;
-    font-size: 0.75rem;
-    font-weight: 700;
-    line-height: 20px;
-    text-align: center;
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  /* The number written on a shaded state, centred on its label point */
+  :global(.state-count) {
+    color: rgb(var(--tar));
+    font-family: var(--font-body);
+    font-size: 1rem;
+    font-weight: 900;
+    line-height: 1;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+    /* A white halo keeps the number readable on any shade and over the map below */
+    text-shadow:
+      -1.5px -1.5px 0 #fff, 1.5px -1.5px 0 #fff, -1.5px 1.5px 0 #fff, 1.5px 1.5px 0 #fff,
+      0 0 4px #fff;
   }
 </style>

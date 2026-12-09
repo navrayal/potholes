@@ -1,12 +1,11 @@
 <script lang="ts">
   import { tweened } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
-  import DepthMeter from './DepthMeter.svelte';
+  import { Hourglass, CalendarPlus, ArrowDownToLine, MapPin } from 'lucide-svelte';
   import { reveal } from '$lib/actions/reveal';
   import { prefersReducedMotion } from '$lib/stores';
 
-  // The stats strip: a piece of asphalt embedded in the gallery — dark in
-  // both themes, with the count-up numbers driving on it
+  // Four matching asphalt cards: label and a small warning sign on top, one big value, one line under it
   export let oldestOpen: number | null = null;
   export let newThisWeek = 0;
   export let deepest = '';
@@ -53,29 +52,46 @@
   aria-label="Site statistics"
   use:reveal={{ onVisible: onReveal }}
 >
-  <div class="asphalt grid grid-cols-2 gap-px border-2 border-ink/20 bg-white/5 shadow-[8px_8px_0_rgb(var(--shadow)/0.12)] lg:grid-cols-4">
-    <div class="p-6 sm:p-8">
-      <p class="whitespace-nowrap font-display text-3xl font-bold tabular-nums tracking-[-0.02em] text-[#faf7f2] sm:text-5xl" aria-hidden="true">{oldestNumber}{#if oldestOpen !== null}<span class="ml-1.5 text-lg tracking-normal text-[#d6d3d1] sm:text-2xl">{oldestOpen === 1 ? 'day' : 'days'}</span>{/if}</p>
-      <span class="sr-only">{oldestSrLabel}</span>
-      <p class="mt-2 font-mono text-[13px] font-bold text-[#a8a29e]">Oldest still open</p>
-    </div>
-    <div class="p-6 sm:p-8">
-      <p class="font-display text-3xl font-bold tabular-nums tracking-[-0.02em] text-sign sm:text-5xl" aria-hidden="true">{Math.round($weeklyShown).toLocaleString('en-IN')}</p>
-      <span class="sr-only">{newThisWeek.toLocaleString('en-IN')}</span>
-      <p class="mt-2 font-mono text-[13px] font-bold text-[#a8a29e]">New this week</p>
-    </div>
-    <div class="p-6 sm:p-8">
-      <p class="font-display text-xl font-bold leading-tight tracking-[-0.02em] text-[#faf7f2] sm:text-3xl">{deepest || '—'}</p>
-      {#if deepestLevel > 0}
-        <div class="mt-3" role="img" aria-label="Depth {deepestLevel} of 8">
-          <DepthMeter level={deepestLevel} size="lg" />
+  <!-- Two by two on phones, so the four cards fit about one screen -->
+  <div class="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+    {#each [
+      { label: 'Oldest still open', icon: Hourglass },
+      { label: 'New this week', icon: CalendarPlus },
+      { label: 'Deepest so far', icon: ArrowDownToLine },
+      { label: 'Bumpiest state', icon: MapPin }
+    ] as card, i}
+      <div class="road-board flex flex-col p-4 [container-type:inline-size] sm:p-5">
+        <div class="flex items-start justify-between gap-2 sm:gap-3">
+          <p class="text-sm font-bold sm:text-base">{card.label}</p>
+          <!-- Small warning-sign badge, the same on every card -->
+          <span class="relative hidden h-9 w-9 flex-none items-center justify-center min-[400px]:flex" aria-hidden="true">
+            <span class="sign-diamond absolute h-[26px] w-[26px] rounded-[3px]"></span>
+            <svelte:component this={card.icon} size={14} strokeWidth={2.5} class="relative text-tar" />
+          </span>
         </div>
-      {/if}
-      <p class="mt-2 font-mono text-[13px] font-bold text-[#a8a29e]">Deepest so far</p>
-    </div>
-    <div class="p-6 sm:p-8">
-      <p class="font-display text-xl font-bold leading-tight tracking-[-0.02em] text-[#faf7f2] sm:text-3xl">{bumpiestState || '—'}</p>
-      <p class="mt-2 font-mono text-[13px] font-bold text-[#a8a29e]">Bumpiest state</p>
-    </div>
+
+        <div class="mt-3 flex min-h-[2.5rem] items-end sm:mt-4 sm:min-h-[3.25rem]">
+          {#if i === 0}
+            <p class="whitespace-nowrap font-display text-[2.5rem] font-black sm:text-[3.25rem] leading-none tabular-nums text-sign" aria-hidden="true">{oldestNumber}{#if oldestOpen !== null}<span class="ml-1 text-xl font-extrabold sm:ml-1.5 sm:text-2xl">{oldestOpen === 1 ? 'day' : 'days'}</span>{/if}</p>
+            <span class="sr-only">{oldestSrLabel}</span>
+          {:else if i === 1}
+            <p class="font-display text-[2.5rem] font-black sm:text-[3.25rem] leading-none tabular-nums text-sign" aria-hidden="true">{Math.round($weeklyShown).toLocaleString('en-IN')}</p>
+            <span class="sr-only">{newThisWeek.toLocaleString('en-IN')}</span>
+          {:else if i === 2}
+            <p class="whitespace-nowrap font-display text-[2.5rem] font-black sm:text-[3.25rem] leading-none text-sign">{deepestLevel > 0 ? deepestLevel : '—'}{#if deepestLevel > 0}<span class="ml-1 text-xl font-extrabold sm:text-2xl">of 8</span>{/if}</p>
+          {:else}
+            <!-- Long single-word states shrink to fit the card instead of being cut off -->
+            <p class="font-display text-[min(3.25rem,15cqi)] font-black uppercase leading-[0.95] text-sign">{bumpiestState || '—'}</p>
+          {/if}
+        </div>
+
+        <p class="mt-2 text-[13px] leading-snug text-chalk sm:mt-3 sm:text-[15px]">
+          {#if i === 0}and nobody has filled it
+          {:else if i === 1}reported in the last 7 days
+          {:else if i === 2}{deepest || 'no reports yet'}
+          {:else}{bumpiestState ? 'most hits of any state' : 'no reports yet'}{/if}
+        </p>
+      </div>
+    {/each}
   </div>
 </section>

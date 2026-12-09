@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
-  daysOnDisplay, oldestOpenDays, countSince, pickAwards, formatAge, formatHits, imageAt, getSizeFromSeverity, getDisplayLocation, fullLocation,
-  coordsOf, geocodeQuery, geocodeFallbacks, stateOf, rankStates, loadVotedIds, shareUrl, authorityEmail, authorityMailto, authorityPostUrl,
+  daysOnDisplay, oldestOpenDays, countSince, pickAwards, formatAge, formatHits, imageAt, getSizeFromSeverity, SIZES, getDisplayLocation, fullLocation,
+  coordsOf, geocodeQuery, geocodeFallbacks, stateOf, rankStates, countByState, stateShade, SHADE_LEVELS, loadVotedIds, getVoterId, VOTER_ID_PATTERN, shareUrl,
   formatDate, prefersReducedMotion, type Report
 } from './stores';
 
@@ -189,6 +189,21 @@ describe('getSizeFromSeverity', () => {
   it('falls back to the mildest level for unknown values', () => {
     expect(getSizeFromSeverity(99).label).toBe('Mild');
     expect(getSizeFromSeverity(NaN).label).toBe('Mild');
+  });
+  it('gives each depth its nickname, from the first to the last', () => {
+    expect(getSizeFromSeverity(1).name).toBe('Coffee Spiller');
+    expect(getSizeFromSeverity(4).name).toBe('Rim Reaper');
+    expect(getSizeFromSeverity(8).name).toBe('Black Hole');
+    expect(getSizeFromSeverity('7' as unknown as number).name).toBe('Pedestrian Abyss');
+  });
+  it('gives an unknown depth the mildest nickname', () => {
+    expect(getSizeFromSeverity(0).name).toBe('Coffee Spiller');
+  });
+  it('has a different nickname for every depth', () => {
+    const names = SIZES.map(s => s.name);
+    expect(names).toHaveLength(8);
+    expect(new Set(names).size).toBe(8);
+    expect(names.every(n => n.trim().length > 0)).toBe(true);
   });
 });
 
@@ -419,46 +434,6 @@ describe('shareUrl', () => {
   });
 });
 
-describe('authority messages', () => {
-  const link = 'https://site.test/?pothole=113';
-
-  it('writes a subject and body with the place, severity, hits, age and link', () => {
-    const { subject, body } = authorityEmail(report(), link, NOW);
-    expect(subject).toBe('Pothole at Goregaon, Mumbai: 79 people have reported hitting it');
-    expect(body).toContain('There is a pothole at Goregaon, Mumbai, Maharashtra 400063, India.');
-    expect(body).toContain('moderate (2 of 8)');
-    expect(body).toContain('It was reported 280 days ago.');
-    expect(body).toContain(link);
-    expect(body).not.toMatch(/—/);
-  });
-
-  it('uses singular wording and skips a bad date', () => {
-    const { subject, body } = authorityEmail(report({ votes: 1, created_at: 'bad' }), link, NOW);
-    expect(subject).toContain('1 person has reported hitting it');
-    expect(body).not.toContain('It was reported');
-  });
-
-  it('falls back to the short name when there is no address', () => {
-    const { body } = authorityEmail(report({ location: 'GPS: 19.1, 72.8' }), link, NOW);
-    expect(body).toContain('There is a pothole at Somewhere on Earth.');
-  });
-
-  it('builds a mailto link that decodes back to the same message', () => {
-    const href = authorityMailto(report(), link, NOW);
-    const params = new URLSearchParams(href.replace('mailto:?', ''));
-    expect(href.startsWith('mailto:?subject=')).toBe(true);
-    expect(params.get('subject')).toBe(authorityEmail(report(), link, NOW).subject);
-    expect(params.get('body')).toBe(authorityEmail(report(), link, NOW).body);
-  });
-
-  it('builds a post link with the text and the pothole link', () => {
-    const url = new URL(authorityPostUrl(report(), link));
-    expect(url.origin).toBe('https://x.com');
-    expect(url.searchParams.get('text')).toBe('79 people have hit this pothole at Goregaon, Mumbai. Still waiting for a fix. #potholes');
-    expect(url.searchParams.get('url')).toBe(link);
-  });
-});
-
 describe('formatDate', () => {
   it('uses relative times for recent reports', () => {
     expect(formatDate(new Date(NOW.getTime() - 30000).toISOString(), NOW)).toBe('Just now');
@@ -474,5 +449,79 @@ describe('formatDate', () => {
   it('says Unknown for a missing or invalid date', () => {
     expect(formatDate('', NOW)).toBe('Unknown');
     expect(formatDate('not a date', NOW)).toBe('Unknown');
+  });
+});
+
+describe('getVoterId', () => {
+  function memory(initial: Record<string, string> = {}) {
+    const data = { ...initial };
+    return { data, getItem: (k: string) => data[k] ?? null, setItem: (k: string, v: string) => { data[k] = v; } };
+  }
+  const uuid = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
+
+  it('makes, saves and returns a new id the first time', () => {
+    const store = memory();
+    expect(getVoterId(store, () => uuid)).toBe(uuid);
+    expect(store.data.voterId).toBe(uuid);
+  });
+
+  it('keeps returning the saved id', () => {
+    const store = memory({ voterId: uuid });
+    expect(getVoterId(store, () => 'never-used-0000000000')).toBe(uuid);
+  });
+
+  it('replaces a saved id the server would refuse', () => {
+    for (const bad of ['', 'short', 'has spaces in it here!', 'x'.repeat(65)]) {
+      const store = memory({ voterId: bad });
+      expect(getVoterId(store, () => uuid)).toBe(uuid);
+      expect(store.data.voterId).toBe(uuid);
+    }
+  });
+
+  it('makes ids the server accepts by default', () => {
+    expect(getVoterId(memory())).toMatch(VOTER_ID_PATTERN);
+  });
+});
+
+describe('countByState', () => {
+  it('counts reports per state, including JSON locations with a name', () => {
+    const counts = countByState([
+      report({ id: '1', location: 'Goregaon, Mumbai, Maharashtra' }),
+      report({ id: '2', location: { lat: 19.1, lng: 72.8, name: 'Malad East, Mumbai, Maharashtra' } as any }),
+      report({ id: '3', location: 'Rishikesh, Uttarakhand' })
+    ]);
+    expect(Object.fromEntries(counts)).toEqual({ Maharashtra: 2, Uttarakhand: 1 });
+  });
+
+  it('leaves out reports with no known state', () => {
+    expect(countByState([report({ location: 'Samana ' }), report({ location: '' })]).size).toBe(0);
+  });
+
+  it('is empty for no reports', () => {
+    expect(countByState([]).size).toBe(0);
+  });
+});
+
+describe('stateShade', () => {
+  it('gives the busiest state the strongest shade', () => {
+    expect(stateShade(40, 40)).toBe(SHADE_LEVELS);
+  });
+
+  it('gives any state with reports at least the lightest shade', () => {
+    expect(stateShade(1, 1000)).toBe(1);
+  });
+
+  it('steps up by the square root, so mid counts are not washed out', () => {
+    // a quarter of the top count is half way up the scale
+    expect(stateShade(25, 100)).toBe(Math.ceil(SHADE_LEVELS / 2));
+    expect(stateShade(10, 100)).toBeLessThan(stateShade(50, 100));
+  });
+
+  it('is 0 for no reports, a bad count or no maximum', () => {
+    for (const [count, max] of [[0, 10], [-3, 10], [NaN, 10], [5, 0], [5, NaN]]) expect(stateShade(count, max)).toBe(0);
+  });
+
+  it('never goes above the top level', () => {
+    expect(stateShade(50, 10)).toBe(SHADE_LEVELS);
   });
 });

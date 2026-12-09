@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { X, ZoomIn, ZoomOut, RotateCcw, Maximize, Minimize, Share2, MapPin, CalendarDays, Mail, Megaphone } from 'lucide-svelte';
+  import { X, ZoomIn, ZoomOut, RotateCcw, Maximize, Minimize, Share2, MapPin, CalendarDays } from 'lucide-svelte';
   import UpvoteButton from './UpvoteButton.svelte';
   import DepthMeter from './DepthMeter.svelte';
-  import { getSizeFromSeverity, getDisplayLocation, fullLocation, formatDate, formatHits, playPopSound, shareUrl, authorityMailto, authorityPostUrl, daysOnDisplay, type Report } from '$lib/stores';
+  import { getSizeFromSeverity, getDisplayLocation, fullLocation, formatDate, formatHits, playPopSound, shareUrl, daysOnDisplay, type Report } from '$lib/stores';
   import Plaque from './Plaque.svelte';
   import { spring } from 'svelte/motion';
   import { fade, scale } from 'svelte/transition';
@@ -19,14 +19,12 @@
   // The full address, shown when it says more than the short place name
   $: fullAddress = fullLocation(data.location) === getDisplayLocation(data.location) ? '' : fullLocation(data.location);
 
-  // Links to this pothole, and ready-written messages for the local authority
+  // The share link for this pothole
   let origin = '';
   $: if (typeof window !== 'undefined') origin = window.location.origin;
   $: link = shareUrl(origin, data.id);
-  $: emailHref = authorityMailto(data, link);
-  $: postHref = authorityPostUrl(data, link);
 
-  const controlClass = 'flex h-10 w-10 items-center justify-center rounded-none text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign';
+  const controlClass = 'flex h-10 w-10 items-center justify-center rounded-md text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign';
 
   // Progressive image loading: start with 800px, load full-res on zoom
   let loadFullRes = false;
@@ -203,7 +201,7 @@
   <div
     class="flex w-full flex-col overflow-hidden bg-card text-ink {fullScreen
       ? 'h-full'
-      : 'max-h-[94vh] max-w-lg overflow-y-auto rounded-t-none shadow-[0_32px_64px_-16px_rgb(0_0_0/0.45)] ring-1 ring-ink/5 sm:rounded-none md:h-[min(42rem,92vh)] md:max-w-5xl md:flex-row md:overflow-hidden'}"
+      : 'max-h-[94vh] max-w-lg overflow-y-auto rounded-t-none shadow-[0_32px_64px_-16px_rgb(0_0_0/0.45)] ring-1 ring-ink/5 sm:rounded-lg md:h-[min(42rem,92vh)] md:max-w-5xl md:flex-row md:overflow-hidden'}"
     role="dialog"
     aria-modal="true"
     aria-label="Pothole at {getDisplayLocation(data.location)}"
@@ -212,7 +210,7 @@
     <!-- Image viewer -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div
-      class="relative overflow-hidden bg-[#0c0b0a] {$zoom > 1 ? 'touch-none' : ''} {isDragging ? 'cursor-grabbing' : $zoom > 1 ? 'cursor-grab' : 'cursor-zoom-in'}
+      class="relative overflow-hidden bg-tar {$zoom > 1 ? 'touch-none' : ''} {isDragging ? 'cursor-grabbing' : $zoom > 1 ? 'cursor-grab' : 'cursor-zoom-in'}
         {fullScreen ? 'min-h-0 flex-1' : 'aspect-[4/3] flex-shrink-0 md:aspect-auto md:min-w-0 md:flex-1'}"
       on:mousemove={handleMouseMove}
       on:mouseup={handleMouseUp}
@@ -237,12 +235,12 @@
       >
         <img
           src={currentSrc}
-          class="pointer-events-none h-full w-full select-none {fullScreen ? 'object-contain' : 'object-cover'}"
+          class="photo pointer-events-none h-full w-full select-none {fullScreen ? 'object-contain' : 'object-cover'}"
           alt="Pothole at {getDisplayLocation(data.location)}"
         />
       </div>
 
-      <div class="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-0.5 rounded-none bg-black/55 p-1 ring-1 ring-white/10 backdrop-blur-md">
+      <div class="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-0.5 rounded-md bg-black/55 p-1 ring-1 ring-white/10 backdrop-blur-md">
         <button type="button" on:click={() => handleZoom(0.5)} class={controlClass} aria-label="Zoom in" title="Zoom in"><ZoomIn size={18} /></button>
         <button type="button" on:click={() => handleZoom(-0.5)} class={controlClass} aria-label="Zoom out" title="Zoom out"><ZoomOut size={18} /></button>
         <button type="button" on:click={resetZoom} class={controlClass} aria-label="Reset zoom" title="Reset zoom"><RotateCcw size={18} /></button>
@@ -259,7 +257,7 @@
       <button
         type="button"
         on:click={fullScreen ? toggleFullScreen : onClose}
-        class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-none bg-black/55 text-white ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign {fullScreen ? '' : 'md:hidden'}"
+        class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-md bg-black/55 text-white ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign {fullScreen ? '' : 'md:hidden'}"
         aria-label={fullScreen ? 'Exit full screen' : 'Close'}
       >
         <X size={18} />
@@ -270,7 +268,7 @@
       <div class="flex flex-col p-6 md:w-[22rem] md:flex-shrink-0 md:overflow-y-auto md:p-7" style="padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
-            <h2 class="break-words font-display text-[1.75rem] font-bold leading-tight tracking-[-0.025em]">{getDisplayLocation(data.location)}</h2>
+            <h2 class="break-words text-[1.75rem] font-extrabold leading-tight tracking-[-0.025em]">{getDisplayLocation(data.location)}</h2>
             {#if fullAddress}
               <p class="mt-1.5 flex gap-1.5 text-sm leading-snug text-ink-3">
                 <MapPin size={15} class="mt-0.5 flex-shrink-0" aria-hidden="true" />
@@ -282,23 +280,24 @@
             type="button"
             on:click={onClose}
             aria-label="Close"
-            class="hidden h-10 w-10 flex-shrink-0 items-center justify-center rounded-none bg-raised text-ink-2 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign md:flex"
+            class="hidden h-10 w-10 flex-shrink-0 items-center justify-center rounded-md bg-raised text-ink-2 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign md:flex"
           >
             <X size={18} />
           </button>
         </div>
 
         <dl class="mt-6 grid grid-cols-2 gap-2">
-          <div class="rounded-none bg-raised/60 p-4 ring-1 ring-ink/5">
+          <div class="rounded-lg bg-raised/60 p-4 ring-1 ring-ink/5">
             <dt class="text-[13px] text-ink-3">Severity</dt>
             <dd class="mt-2.5">
               <span class="flex items-end gap-2.5">
                 <DepthMeter level={sizeInfo.level} size="lg" />
               </span>
-              <span class="mt-2 block font-semibold">{sizeInfo.label}</span>
+              <span class="mt-2 block font-semibold">{sizeInfo.name}</span>
+              <span class="block text-[13px] text-ink-3">{sizeInfo.label}</span>
             </dd>
           </div>
-          <div class="rounded-none bg-raised/60 p-4 ring-1 ring-ink/5">
+          <div class="rounded-lg bg-raised/60 p-4 ring-1 ring-ink/5">
             <dt class="text-[13px] text-ink-3">Reported</dt>
             <dd class="mt-2.5 flex h-[calc(100%-1.75rem)] flex-col justify-end">
               <CalendarDays size={22} strokeWidth={1.75} class="text-ink-3" aria-hidden="true" />
@@ -311,51 +310,28 @@
           <Plaque
             code="Exhibit Nº {data.id}"
             lines={[
+              getDisplayLocation(data.location),
               formatHits(data.votes),
               days !== null ? `${days.toLocaleString('en-IN')} ${days === 1 ? 'day' : 'days'} on display` : ''
             ]}
           />
         </div>
 
-        <figure class="mt-2 rounded-none bg-sign/10 p-4">
+        <figure class="mt-2 rounded-lg bg-sign/10 p-4">
           <figcaption class="text-[13px] font-semibold text-sign-ink">The verdict</figcaption>
           <p class="mt-1 text-[15px] leading-relaxed text-ink">{sizeInfo.note}</p>
         </figure>
 
-        <!-- Tag the authority: a ready-written email, or a public post -->
-        <section class="mt-2 border-2 border-ink bg-sign/10 p-4" aria-labelledby="authority-heading">
-          <h3 id="authority-heading" class="font-mono text-sm font-bold text-sign-ink">Get it fixed</h3>
-          <p class="mt-1 text-sm leading-snug text-ink-2">Send your council a ready-written note with the photo, or call it out in public.</p>
-          <div class="mt-3 flex flex-wrap gap-2">
-            <a
-              href={emailHref}
-              class="flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap border-2 border-ink bg-sign px-4 font-mono text-sm font-bold text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-card"
-            >
-              <Mail size={16} strokeWidth={2.5} aria-hidden="true" />
-              Email the council
-            </a>
-            <a
-              href={postHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap border-2 border-ink bg-card px-4 font-mono text-sm font-bold text-ink transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
-            >
-              <Megaphone size={16} strokeWidth={2.5} aria-hidden="true" />
-              Post on X
-            </a>
-          </div>
-        </section>
-
         <div class="mt-6 md:mt-auto md:pt-6">
           <p class="mb-3 text-center text-sm text-ink-2 tabular-nums">{formatHits(data.votes)}</p>
           <div class="flex gap-2">
-            <div class="min-w-0 flex-1 [&>button]:w-full">
+            <div class="min-w-0 flex-1">
               <UpvoteButton {onVote} {voted} votes={data.votes} {soundEnabled} />
             </div>
             <button
               type="button"
               on:click={handleShare}
-              class="flex h-12 flex-shrink-0 items-center justify-center gap-2 rounded-none px-5 text-sm font-semibold ring-1 ring-ink/10 transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+              class="flex h-12 flex-shrink-0 items-center justify-center gap-2 rounded-md px-5 text-sm font-semibold ring-1 ring-ink/10 transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
             >
               <Share2 size={16} aria-hidden="true" />
               <span aria-live="polite">{shareStatus || 'Share'}</span>

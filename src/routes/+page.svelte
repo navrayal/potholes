@@ -5,6 +5,7 @@
   import { Camera } from 'lucide-svelte';
   import SiteHeader from '$lib/components/SiteHeader.svelte';
   import Hero from '$lib/components/Hero.svelte';
+  import HazardStripe from '$lib/components/HazardStripe.svelte';
   import StatsBand from '$lib/components/StatsBand.svelte';
   import FreshSection from '$lib/components/FreshSection.svelte';
   import MapTeaser from '$lib/components/MapTeaser.svelte';
@@ -15,7 +16,7 @@
   import Toast from '$lib/components/Toast.svelte';
 
   import {
-    SUPABASE_URL, SUPABASE_ANON_KEY, getDisplayLocation, getSizeFromSeverity, formatHits, imageAt, shareUrl, loadVotedIds, rankStates, oldestOpenDays, countSince, pickAwards, type Report
+    SUPABASE_URL, SUPABASE_ANON_KEY, getDisplayLocation, getSizeFromSeverity, formatHits, imageAt, shareUrl, loadVotedIds, getVoterId, rankStates, oldestOpenDays, countSince, pickAwards, type Report
   } from '$lib/stores';
   import { fetchAllReports, normalizeRow, sendVote } from '$lib/api';
   import { darkMode, applyTheme } from '$lib/theme';
@@ -73,7 +74,7 @@
     (best, r) => (!best || r.severity > best.severity || (r.severity === best.severity && r.votes > best.votes) ? r : best),
     null
   );
-  $: deepestLabel = deepest ? getSizeFromSeverity(deepest.severity).label : '';
+  $: deepestName = deepest ? getSizeFromSeverity(deepest.severity).name : '';
   $: deepestLevel = deepest ? getSizeFromSeverity(deepest.severity).level : 0;
 
   // The newest reports for the front page, and the stats band numbers
@@ -87,9 +88,8 @@
 
   // States ranked by hits, for the leaderboard
   $: states = rankStates(localReports).slice(0, 5);
-  $: topStateHits = Math.max(1, states[0]?.hits ?? 0);
-  // Only the latest 100 are loaded, so past that the real total is unknown
-  $: exhibitCount = localReports.length >= 100 ? '100+' : String(localReports.length);
+  // Every report is loaded, so this is the real total
+  $: exhibitCount = localReports.length.toLocaleString('en-IN');
 
   // Keyboard shortcuts
   function handleKeydown(e: KeyboardEvent) {
@@ -311,16 +311,26 @@
     bumpVotes(id, 1);
 
     if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return;
-    const ok = await sendVote(key);
+    const result = await sendVote(key, getVoterId(localStorage));
+    if (result === 'counted') return;
 
-    // The vote did not count, so undo it and let the person try again
-    if (!ok) {
-      votedIds.delete(key);
-      votedIds = new Set(votedIds);
-      saveVotedIds();
-      bumpVotes(id, -1);
-      showToast("Your vote didn't go through. Try again.", 'error');
+    // Not counted: take the hit back off the total
+    bumpVotes(id, -1);
+    // Already counted for this browser, so the button stays marked as voted
+    if (result === 'already') {
+      showToast("You've already hit this one. Once is enough.", 'info');
+      return;
     }
+    // Limited or failed, so unmark it and let the person try again later
+    votedIds.delete(key);
+    votedIds = new Set(votedIds);
+    saveVotedIds();
+    showToast(
+      result === 'limited'
+        ? 'Lots of hits from your network on this one today. Try again tomorrow.'
+        : "Your vote didn't go through. Try again.",
+      'error'
+    );
   }
   
   function handleCreate(newReport: Report) {
@@ -345,14 +355,14 @@
   <meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
-<div class="flex min-h-screen flex-col bg-gallery text-ink">
+<div class="flex min-h-screen flex-col road-page bg-gallery text-ink">
   <SiteHeader onReport={() => localShowUpload = true} />
 
   <!-- Report button within thumb reach on phones, hidden while the hero CTA is visible -->
   <button
     type="button"
     on:click={() => localShowUpload = true}
-    class="fixed inset-x-5 z-30 flex h-14 items-center justify-center gap-2 border-2 border-ink bg-sign font-bold text-ink shadow-[0_6px_0_rgb(var(--ink))] transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] active:translate-y-[2px] active:shadow-none sm:hidden
+    class="fixed inset-x-5 z-30 flex h-14 items-center justify-center gap-2 rounded-md border-2 border-tar bg-sign font-bold text-tar shadow-[0_6px_0_rgb(var(--tar))] transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] active:translate-y-[2px] active:shadow-none sm:hidden
       {heroVisible ? 'pointer-events-none translate-y-4 opacity-0' : 'translate-y-0 opacity-100'}"
     style="bottom: calc(1rem + env(safe-area-inset-bottom));"
     aria-hidden={heroVisible}
@@ -375,7 +385,9 @@
       onVisibleChange={(v: boolean) => heroVisible = v}
     />
 
-    <StatsBand oldestOpen={oldestOpen} {newThisWeek} deepest={deepestLabel} {deepestLevel} bumpiestState={states[0]?.state ?? ''} />
+    <HazardStripe />
+
+    <StatsBand oldestOpen={oldestOpen} {newThisWeek} deepest={deepestName} {deepestLevel} bumpiestState={states[0]?.state ?? ''} />
 
     <!-- The newest reports -->
     <FreshSection
@@ -392,6 +404,8 @@
     <!-- Map teaser -->
     <MapTeaser reports={localReports} />
 
+    <HazardStripe />
+
     <!-- Hall of Fame -->
     {#if awards.length > 0}
       <HallOfFame {awards} onSelect={(d: Report) => localSelectedPothole = d} />
@@ -399,18 +413,18 @@
 
     <!-- State leaderboard -->
     {#if states.length >= 2}
-      <StateLeaderboard {states} {topStateHits} />
+      <StateLeaderboard {states} />
     {/if}
   </main>
 
   <!-- Extra bottom space on phones keeps the footer above the report button -->
-  <footer class="border-t-2 border-ink bg-ink text-sm text-gallery/70">
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-4 px-5 pb-28 pt-10 sm:flex-row sm:justify-between sm:px-8 sm:pb-10">
-      <div>
-        <p class="font-display text-lg font-bold text-gallery">The potholes never close</p>
-        <p class="mt-1.5 max-w-lg">Run by residents, not by any government body. All content is crowdsourced. I take no responsibility for image accuracy, authenticity, or ownership.</p>
+  <footer class="border-t-4 border-sign asphalt text-sm text-chalk">
+    <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 pb-28 pt-10 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:px-8 sm:pb-10">
+      <div class="sm:max-w-lg">
+        <p class="text-xl font-extrabold text-white">Drive slow. Report what you hit.</p>
+        <p class="mt-1.5">Run by residents, not by any government body. All content is crowdsourced. I take no responsibility for image accuracy, authenticity, or ownership.</p>
       </div>
-      <p class="font-mono text-[13px] sm:text-right">
+      <p class="text-[13px] sm:max-w-xs sm:text-right">
         Built with
         {#each [
           { name: 'Svelte', url: 'https://svelte.dev' },
@@ -419,11 +433,12 @@
           { name: 'TensorFlow.js', url: 'https://www.tensorflow.org/js' },
           { name: 'OpenStreetMap', url: 'https://www.openstreetmap.org' }
         ] as tech, i}
-          {i > 0 ? ', ' : ''}<a href={tech.url} target="_blank" rel="noopener noreferrer" class="underline decoration-sign/60 underline-offset-2 hover:text-gallery">{tech.name}</a>
+          {i > 0 ? ', ' : ''}<a href={tech.url} target="_blank" rel="noopener noreferrer" class="text-white underline decoration-sign/60 underline-offset-2 hover:text-sign">{tech.name}</a>
         {/each}
       </p>
-      <p class="font-mono text-[13px] text-gallery/50 sm:w-full sm:text-right">
-        <kbd class="text-gallery/80">[M]</kbd> map · <kbd class="text-gallery/80">[U]</kbd> upload · <kbd class="text-gallery/80">[D]</kbd> dark
+      <!-- Keyboard shortcuts: not shown on phones, which have no keyboard -->
+      <p class="meta-list hidden text-[13px] text-chalk/70 sm:block sm:w-full sm:text-right">
+        <span><kbd class="text-white/80">[M]</kbd> map</span><span><kbd class="text-white/80">[U]</kbd> upload</span><span><kbd class="text-white/80">[D]</kbd> dark</span>
       </p>
     </div>
   </footer>

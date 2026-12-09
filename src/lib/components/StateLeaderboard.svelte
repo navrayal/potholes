@@ -3,41 +3,33 @@
   import { reveal } from '$lib/actions/reveal';
 
   export let states: { state: string; potholes: number; hits: number }[];
-  export let topStateHits: number;
-
-  let inview = false;
 </script>
 
 <section
   class="mx-auto w-full max-w-6xl px-5 py-12 sm:px-8 sm:py-16"
   aria-labelledby="states-heading"
-  use:reveal={{ onVisible: () => (inview = true) }}
+  use:reveal
 >
-  <div class="flex flex-wrap items-end justify-between gap-6 border-b-2 border-ink/10 pb-6">
-    <SectionHeading eyebrow="04 / By region" headingId="states-heading" title="Bumpiest states" subtitle="Ranked by how many times people have hit their potholes" />
-  </div>
+  <div class="flex flex-wrap items-start gap-10">
+    <div class="min-w-0 flex-1 basis-80">
+      <SectionHeading number="04" headingId="states-heading" title="Bumpiest states" subtitle="Ranked by how many times people have hit their potholes" />
+    </div>
 
-  <ol class="mt-10 divide-y-2 divide-ink/10 {inview ? 'is-inview' : ''}">
-    {#each states as row, i (row.state)}
-      <li class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 py-4 sm:gap-6">
-        <span
-          class="flex h-8 w-8 flex-shrink-0 items-center justify-center border-2 font-mono text-[13px] font-bold tabular-nums {i < 3 ? 'border-ink bg-sign text-ink' : 'border-ink/15 bg-raised text-ink-2'}"
-          aria-hidden="true"
-        >{i + 1}</span>
-        <div class="min-w-0">
-          <span class="block truncate font-display text-base font-bold">{row.state}</span>
-          <div class="mt-2 h-2.5 bg-ink/10" aria-hidden="true">
-            <div
-              class="stat-bar h-full bg-sign"
-              style="--w: {Math.max(4, (row.hits / topStateHits) * 100)}%; --bar-delay: {i * 90}ms;"
-            ></div>
-          </div>
-        </div>
-        <span class="text-right font-mono text-[13px] tabular-nums text-ink-2">
-          <span class="block font-bold text-ink">{row.hits.toLocaleString('en-IN')}</span>
-          <span class="block">{row.potholes} {row.potholes === 1 ? 'pothole' : 'potholes'}</span>
-        </span>
-      </li>
-    {/each}
-  </ol>
+    <!-- An asphalt highway board, dark in both themes -->
+    <ol class="road-board min-w-0 flex-[1_1_520px] px-4 py-2 sm:px-7 sm:py-3">
+      {#each states as row, i (row.state)}
+        <li class="flex items-center gap-3 border-b-2 border-road-line py-3.5 last:border-0">
+          <span class="w-5 flex-none text-base sm:w-7 text-chalk" aria-hidden="true">{i + 1}</span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-lg font-extrabold sm:text-xl">{row.state}</span>
+            <span class="block text-[13px] text-chalk">{row.potholes} {row.potholes === 1 ? 'pothole' : 'potholes'}</span>
+          </span>
+          <span class="flex-none text-right">
+            <span class="font-display text-4xl font-black leading-none tabular-nums text-sign">{row.hits.toLocaleString('en-IN')}</span>
+            <span class="ml-1 text-sm text-chalk">{row.hits === 1 ? 'hit' : 'hits'}</span>
+          </span>
+        </li>
+      {/each}
+    </ol>
+  </div>
 </section>

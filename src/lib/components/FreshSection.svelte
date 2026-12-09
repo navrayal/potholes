@@ -15,36 +15,41 @@
   export let onReport: () => void = () => {};
 </script>
 
-<section id="collection" class="scroll-mt-16" aria-labelledby="collection-heading">
+<section id="collection" class="scroll-mt-16 border-y-2 border-ink bg-raised dark:border-white/10 dark:bg-raised/60" aria-labelledby="collection-heading">
   <div class="mx-auto w-full max-w-6xl px-5 py-12 sm:px-8 sm:py-16">
-    <div class="border-b-2 border-ink/10 pb-6">
-      <SectionHeading eyebrow="01 / Just reported" headingId="collection-heading" title="Fresh off the road" subtitle="The newest reports. Still warm." />
+    <div class="flex flex-wrap items-end justify-between gap-6">
+      <SectionHeading number="01" arrow headingId="collection-heading" title="Fresh off the road" subtitle="The newest reports. Still warm." />
+      <a
+        href="/potholes"
+        class="group inline-flex items-center gap-1.5 text-base font-extrabold text-ink transition-colors hover:text-sign-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+      >
+        See all {total} potholes
+        <ArrowRight size={18} strokeWidth={2.5} class="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+      </a>
     </div>
 
     <div class="mt-10">
       {#if loading}
         <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="Loading potholes">
           {#each Array(6) as _}
-            <div class="border-2 border-ink/10 bg-card">
-              <div class="relative">
-                <div class="shimmer aspect-[4/5] w-full bg-raised"></div>
-                <div class="absolute inset-x-0 bottom-0 bg-ink/20 px-3 py-2"><div class="shimmer h-4 w-2/3 bg-raised"></div></div>
-              </div>
-              <div class="flex items-center justify-between px-3 py-2.5">
-                <div class="shimmer h-6 w-1/3 bg-raised"></div>
-                <div class="shimmer h-8 w-14 bg-raised"></div>
+            <div class="overflow-hidden rounded-lg border-2 border-ink/15 bg-card dark:border-white/10">
+              <div class="skeleton-photo shimmer aspect-[4/3]"></div>
+              <div class="space-y-2 p-4">
+                <div class="skeleton-line shimmer h-3.5 w-1/2"></div>
+                <div class="skeleton-line shimmer h-6 w-3/4"></div>
+                <div class="skeleton-line shimmer h-4 w-2/3"></div>
               </div>
             </div>
           {/each}
         </div>
       {:else if reports.length === 0}
         <div class="border-2 border-dashed border-ink/20 px-6 py-20 text-center">
-          <h3 class="font-display text-2xl font-bold tracking-[-0.02em]">No potholes yet</h3>
+          <h3 class="text-2xl font-extrabold tracking-[-0.02em]">No potholes yet</h3>
           <p class="mt-3 text-ink-2">Either the roads are perfect, or nobody has reported one yet</p>
           <button
             type="button"
             on:click={onReport}
-            class="mt-8 inline-flex h-12 items-center gap-2 border-2 border-ink bg-sign px-5 font-mono text-sm font-bold text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))]"
+            class="mt-8 btn-sign btn-press h-12 px-5 text-sm"
           >
             <Camera size={18} strokeWidth={2.5} aria-hidden="true" />
             Report the first one
@@ -66,7 +71,7 @@
         <div class="mt-14 text-center">
           <a
             href="/potholes"
-            class="inline-flex h-12 items-center gap-2 border-2 border-ink bg-card px-5 font-mono text-sm font-bold text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+            class="btn-sign btn-press h-12 px-5 text-sm"
           >
             See all {total} potholes
             <ArrowRight size={18} strokeWidth={2.5} aria-hidden="true" />

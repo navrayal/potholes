@@ -32,3 +32,6 @@ AGENTS.md
 # Vibe working files
 .vibe-tasks/
 .vibe-runs/
+
+# Local database exports
+backups/

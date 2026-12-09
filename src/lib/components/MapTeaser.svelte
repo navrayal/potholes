@@ -15,23 +15,22 @@
 </script>
 
 <section class="mx-auto w-full max-w-6xl px-5 py-12 sm:px-8 sm:py-16" aria-labelledby="map-teaser-heading" use:reveal>
-  <div class="border-b-2 border-ink/10 pb-6">
-    <SectionHeading
-      eyebrow="02 / The map"
-      headingId="map-teaser-heading"
-      title="Where they are"
-      subtitle="{reportCount} {reportCount === 1 ? 'pothole' : 'potholes'} across {stateCount} {stateCount === 1 ? 'state' : 'states'}."
-    />
-  </div>
+  <SectionHeading
+    number="02"
+    headingId="map-teaser-heading"
+    title="Where they are"
+    subtitle="{reportCount} {reportCount === 1 ? 'pothole' : 'potholes'} across {stateCount} {stateCount === 1 ? 'state' : 'states'}."
+  />
 
-  <div class="relative mt-10">
+  <div class="relative mt-10 overflow-hidden rounded-lg border-2 border-ink dark:border-white/15">
     <!-- Not interactive on purpose: the page scrolls over it and screen readers skip it -->
-    <div class="h-72 pointer-events-none sm:h-96" aria-hidden="true">
+    <div class="pointer-events-none h-72 sm:h-96" aria-hidden="true">
       <MapView {reports} interactive={false} />
     </div>
+    <!-- Top corner on phones, so it doesn't cover the map credit in the bottom corner -->
     <a
       href="/map"
-      class="absolute bottom-4 right-4 inline-flex h-12 items-center gap-2 border-2 border-ink bg-sign px-5 font-mono text-sm font-bold text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))]"
+      class="btn-sign btn-press absolute right-4 top-4 h-11 px-4 text-sm sm:bottom-4 sm:top-auto sm:h-12 sm:px-5"
     >
       <MapIcon size={18} strokeWidth={2.5} aria-hidden="true" />
       Open the map

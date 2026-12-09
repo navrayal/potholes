@@ -6,7 +6,7 @@
   import ReportCard from '$lib/components/ReportCard.svelte';
   import DetailModal from '$lib/components/DetailModal.svelte';
   import Toast from '$lib/components/Toast.svelte';
-  import { SUPABASE_URL, SUPABASE_ANON_KEY, loadVotedIds, type Report } from '$lib/stores';
+  import { SUPABASE_URL, SUPABASE_ANON_KEY, loadVotedIds, getVoterId, type Report } from '$lib/stores';
   import { fetchReportPage, sendVote, PAGE_SIZE, type PageSort } from '$lib/api';
 
   const sortOptions: { value: PageSort; label: string }[] = [
@@ -139,16 +139,26 @@
     bumpVotes(id, 1);
 
     if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return;
-    const ok = await sendVote(key);
+    const result = await sendVote(key, getVoterId(localStorage));
+    if (result === 'counted') return;
 
-    // The vote did not count, so undo it and let the person try again
-    if (!ok) {
-      votedIds.delete(key);
-      votedIds = new Set(votedIds);
-      saveVotedIds();
-      bumpVotes(id, -1);
-      showToast("Your vote didn't go through. Try again.", 'error');
+    // Not counted: take the hit back off the total
+    bumpVotes(id, -1);
+    // Already counted for this browser, so the button stays marked as voted
+    if (result === 'already') {
+      showToast("You've already hit this one. Once is enough.", 'info');
+      return;
     }
+    // Limited or failed, so unmark it and let the person try again later
+    votedIds.delete(key);
+    votedIds = new Set(votedIds);
+    saveVotedIds();
+    showToast(
+      result === 'limited'
+        ? 'Lots of hits from your network on this one today. Try again tomorrow.'
+        : "Your vote didn't go through. Try again.",
+      'error'
+    );
   }
 
   onMount(() => {
@@ -176,14 +186,14 @@
   <title>All potholes · MarkMyPothole</title>
 </svelte:head>
 
-<div class="flex min-h-screen flex-col bg-gallery text-ink">
+<div class="flex min-h-screen flex-col road-page bg-gallery text-ink">
   <SiteHeader />
 
   <main class="flex-1">
     <!-- Page intro -->
     <div class="mx-auto w-full max-w-6xl px-5 pt-12 sm:px-8 sm:pt-16">
-      <p class="font-mono text-xs font-bold uppercase tracking-[0.28em] text-sign-ink">The register</p>
-      <h1 class="mt-2 font-display text-4xl font-bold tracking-[-0.025em] sm:text-5xl">All potholes</h1>
+      <p class="text-xs font-bold uppercase tracking-[0.28em] text-sign-ink">The register</p>
+      <h1 class="mt-2 text-4xl font-black tracking-[-0.025em] sm:text-5xl">All potholes</h1>
       <p class="mt-3 max-w-md text-ink-2">Every pothole reported so far. Scroll to keep going.</p>
     </div>
 
@@ -197,7 +207,7 @@
               id="register-sort"
               value={sortBy}
               on:change={e => handleSortChange(e.currentTarget.value)}
-              class="h-9 appearance-none rounded-none border-2 border-ink/15 bg-card pl-3 pr-8 text-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+              class="h-9 appearance-none rounded-md border-2 border-ink/15 bg-card pl-3 pr-8 text-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
             >
               {#each sortOptions as option (option.value)}
                 <option value={option.value}>{option.label}</option>
@@ -206,7 +216,7 @@
             <ChevronDown size={16} aria-hidden="true" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-2" />
           </span>
         </div>
-        <p class="font-mono text-[13px] tabular-nums text-ink-3">Showing {items.length}</p>
+        <p class="text-[13px] tabular-nums text-ink-3">Showing {items.length}</p>
       </div>
     </div>
 
@@ -224,8 +234,8 @@
         {/each}
         {#if loadingMore}
           {#each Array(3) as _}
-            <div class="border-2 border-ink/10 bg-card" aria-hidden="true">
-              <div class="shimmer aspect-[4/5] w-full bg-raised"></div>
+            <div class="overflow-hidden rounded-lg border-2 border-ink/15 bg-card dark:border-white/10" aria-hidden="true">
+              <div class="skeleton-photo shimmer aspect-[4/3]"></div>
             </div>
           {/each}
         {/if}
@@ -236,17 +246,17 @@
 
       {#if loadError}
         <div class="mt-12 text-center">
-          <p class="font-display text-2xl font-bold tracking-[-0.02em]">Couldn't load more.</p>
+          <p class="text-2xl font-extrabold tracking-[-0.02em]">Couldn't load more.</p>
           <button
             type="button"
             on:click={retry}
-            class="mt-6 inline-flex h-11 items-center gap-2 border-2 border-ink bg-card px-5 font-mono text-sm font-bold text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+            class="mt-6 inline-flex h-11 items-center gap-2 rounded-md border-2 border-ink bg-card px-5 text-sm font-bold text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
           >
             Try again
           </button>
         </div>
       {:else if endReached}
-        <p class="mt-12 text-center font-mono text-[13px] text-ink-3">That's every pothole. For now.</p>
+        <p class="mt-12 text-center text-[13px] text-ink-3">That's every pothole. For now.</p>
       {/if}
 
       <!-- Watched for infinite scroll -->

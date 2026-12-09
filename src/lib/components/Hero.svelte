@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { tweened } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
-  import { Camera, ArrowRight, Sparkle } from 'lucide-svelte';
+  import { Camera, ArrowRight, TriangleAlert } from 'lucide-svelte';
   import { imageAt, getDisplayLocation, getSizeFromSeverity, daysOnDisplay, prefersReducedMotion, type Report } from '$lib/stores';
   import Plaque from './Plaque.svelte';
 
@@ -36,75 +36,81 @@
   });
 </script>
 
-<section bind:this={section} class="border-b-2 border-ink/10">
-  <div class="mx-auto grid w-full max-w-6xl gap-10 px-5 pb-14 pt-10 sm:px-8 sm:pt-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-12 lg:pb-20">
+<section bind:this={section} class="asphalt text-white">
+  <div class="mx-auto grid w-full max-w-6xl gap-10 px-5 py-12 sm:px-8 sm:py-14 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:items-center lg:gap-14 lg:py-16">
     <div>
-      <p class="font-mono text-xs font-bold uppercase tracking-[0.3em] text-sign-ink">A crowdsourced gallery</p>
-      <h1 class="mt-4 font-display text-[clamp(2.6rem,6vw,5rem)] font-bold leading-[1.02] tracking-[-0.025em]">
-        Every pothole deserves its moment of
-        <span class="relative inline-block">
-          <span class="fame-plate relative inline-block -rotate-1 overflow-hidden border-2 border-ink bg-sign px-3 pb-1 text-ink shadow-[5px_5px_0_rgb(var(--ink))]">fame
-            <span class="fame-flash pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 bg-white/60" aria-hidden="true"></span>
-          </span>
-          <Sparkle size={18} strokeWidth={2} class="fame-star absolute -right-3 -top-3 text-sign" fill="currentColor" aria-hidden="true" />
-        </span>
+      <p class="sign-tag px-3 py-1.5">
+        <TriangleAlert size={16} strokeWidth={2.5} aria-hidden="true" />
+        Road works ahead. Forever.
+      </p>
+      <!-- Condensed signage type; "fame." hangs on its own tilted road sign -->
+      <h1 class="mt-6 font-display text-[clamp(3rem,5.4vw,5.6rem)] font-black uppercase leading-[0.88] tracking-[0.005em] text-white">
+        <span class="block">Every pothole</span>
+        <span class="block">deserves its</span>
+        <span class="block">moment of</span>
+        <span class="mt-3 inline-block -rotate-2 rounded-lg border-[3px] border-tar bg-sign px-4 pb-1 pt-2 text-tar shadow-[6px_6px_0_rgb(var(--tar))] outline outline-[3px] outline-sign/40">fame.</span>
       </h1>
-      <p class="mt-7 max-w-md text-lg leading-relaxed text-ink-2">
-        Photograph the ones you keep hitting, rate how deep they go, and find out how many of your neighbours hit them too.
+      <p class="mt-8 max-w-md text-xl leading-relaxed text-chalk">
+        Snap the crater on your street, pin it on the map, and let India vote for the worst.
       </p>
       <div class="mt-9 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-4">
         <button
           type="button"
           on:click={onReport}
-          class="inline-flex h-12 w-full items-center justify-center gap-2 border-2 border-ink bg-sign px-6 font-bold text-ink shadow-[5px_5px_0_rgb(var(--ink))] transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none sm:w-auto"
+          class="btn-sign h-12 w-full px-6 active:translate-y-[1px] sm:w-auto"
         >
           <Camera size={18} strokeWidth={2.5} aria-hidden="true" />
           Report a pothole
         </button>
-        <a href="#collection" class="group inline-flex h-12 items-center justify-center gap-1.5 font-mono text-sm font-bold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign">
+        <a href="#collection" class="group inline-flex h-12 items-center justify-center gap-1.5 rounded-md border-2 border-white px-6 font-bold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign">
           Browse the potholes
           <ArrowRight size={18} strokeWidth={2.5} class="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
         </a>
       </div>
       {#if !loading && totalHits > 0}
-        <p class="mt-10 font-mono text-sm text-ink-3">
-          <span class="font-bold tabular-nums text-ink" aria-hidden="true">{Math.round($hitsShown).toLocaleString('en-IN')}</span>
+        <p class="mt-8 text-[15px] text-chalk">
+          <span class="font-display text-3xl font-extrabold tabular-nums text-sign" aria-hidden="true">{Math.round($hitsShown).toLocaleString('en-IN')}</span>
           <span class="sr-only">{totalHits.toLocaleString('en-IN')}</span> hits logged on
-          <span class="font-bold tabular-nums text-ink">{exhibitCount}</span> {exhibitCount === '1' ? 'pothole' : 'potholes'} so far
+          <span class="font-display text-3xl font-extrabold tabular-nums text-sign">{exhibitCount}</span> {exhibitCount === '1' ? 'pothole' : 'potholes'} so far
         </p>
       {/if}
     </div>
 
     <!-- The most-hit pothole as an exhibit tile, with #2 and #3 below -->
-    <div class="fan-enter lg:h-full" style="animation-delay: 200ms;">
-      <div class="flex flex-col gap-3 sm:gap-4 lg:gap-7 lg:h-full">
+    <div>
+      <div class="flex flex-col gap-4">
         {#if featured}
           {@const sizeInfo = getSizeFromSeverity(featured.severity)}
           {@const days = daysOnDisplay(featured.created_at)}
           <button
             type="button"
             on:click={() => onSelect(featured)}
-            class="group relative border-2 border-ink bg-card text-left shadow-[8px_8px_0_rgb(var(--sign))] transition-transform duration-200 ease-out active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign hover:-translate-y-1 lg:min-h-0 lg:flex lg:flex-1 lg:flex-col"
+            class="group relative block w-full overflow-hidden rounded-lg border-4 border-sign text-left transition-transform duration-200 ease-out hover:-translate-y-1 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
           >
-            <span class="absolute left-0 top-0 z-10 bg-sign px-3 py-1.5 font-mono text-[13px] font-bold text-ink">#1 most hit</span>
-            <div class="aspect-[10/7] w-full lg:aspect-auto lg:min-h-0 lg:flex-1">
-              <img src={imageAt(featured.image_url, 800, 560)} alt="" class="h-full w-full bg-raised object-cover" />
+            <span class="sign-tag absolute left-3 top-3 z-10">Most hit in India</span>
+            <div class="aspect-[16/9] w-full">
+              <img src={imageAt(featured.image_url, 800, 560)} alt="" class="photo h-full w-full" />
             </div>
             <Plaque
               code="Exhibit Nº {featured.id}"
+              note={sizeInfo.note}
               lines={[
                 getDisplayLocation(featured.location),
-                `Depth ${sizeInfo.level}/8 · ${sizeInfo.label}`,
+                `Depth ${sizeInfo.level}/8`,
+                sizeInfo.name,
                 `${featured.votes.toLocaleString('en-IN')} hits`,
                 days !== null ? `${days.toLocaleString('en-IN')} ${days === 1 ? 'day' : 'days'} on display` : ''
               ]}
             />
           </button>
         {:else}
-          <div class="border-2 border-ink/15 motion-safe:animate-pulse" role="presentation">
-            <div class="relative">
-              <div class="shimmer aspect-[10/7] w-full bg-raised"></div>
-              <div class="absolute inset-x-0 bottom-0 bg-ink/20 px-4 py-3"><div class="shimmer h-5 w-2/3 bg-raised"></div></div>
+          <!-- Same shape as the featured tile, so nothing jumps when it loads -->
+          <div class="overflow-hidden rounded-lg border-4 border-sign/40" role="presentation">
+            <div class="skeleton-photo shimmer aspect-[16/9]"></div>
+            <div class="space-y-2 bg-card px-4 py-3">
+              <div class="skeleton-line shimmer h-3.5 w-1/3"></div>
+              <div class="skeleton-line shimmer h-6 w-2/3"></div>
+              <div class="skeleton-line shimmer h-4 w-1/2"></div>
             </div>
           </div>
         {/if}
@@ -117,22 +123,23 @@
               type={item ? 'button' : undefined}
               on:click={() => item && onSelect(item)}
               role={item ? undefined : 'presentation'}
-              class="group relative block w-full border-2 border-ink/15 bg-card text-left transition-[border-color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign {item ? 'hover:border-ink hover:-translate-y-0.5 active:translate-y-0' : 'border-ink/10 motion-safe:animate-pulse'}"
+              class="group relative block w-full overflow-hidden rounded-md border-2 border-white/20 bg-road text-left transition-[border-color,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign {item ? 'hover:border-sign hover:-translate-y-0.5 active:translate-y-0' : ''}"
             >
               {#if item}
                 <div>
-                  <img src={imageAt(item.image_url, 400, 300)} alt="" class="block h-36 w-full object-cover sm:h-44" />
+                  <img src={imageAt(item.image_url, 400, 240)} alt="" class="photo block h-24 w-full sm:h-28" />
                 </div>
-                <span class="block bg-ink px-3 py-2">
-                  <span class="block truncate font-display text-[13px] font-bold text-gallery">{getDisplayLocation(item.location)}</span>
-                  <span class="block font-mono text-[13px] font-bold tabular-nums text-sign">{item.votes.toLocaleString('en-IN')} hits</span>
+                <!-- Name and hits on separate lines, so the place name has room -->
+                <span class="block bg-tar px-3 py-2">
+                  <span class="block truncate text-sm font-bold text-white">{getDisplayLocation(item.location)}</span>
+                  <span class="block text-sm font-extrabold tabular-nums text-sign">{item.votes.toLocaleString('en-IN')} hits</span>
                 </span>
-                <span class="absolute left-3 top-3 z-10 bg-ink px-2 py-1 font-mono text-[13px] font-bold text-gallery">#{i + 2}</span>
+                <span class="absolute left-2 top-2 z-10 rounded bg-sign px-2 py-0.5 text-[13px] font-extrabold text-tar">#{i + 2}</span>
               {:else}
-                <div class="shimmer h-40 w-full bg-raised"></div>
-                <div class="space-y-1.5 px-3 py-2">
-                  <div class="shimmer h-3.5 w-3/4 bg-raised"></div>
-                  <div class="shimmer h-3 w-1/3 bg-raised"></div>
+                <div class="skeleton-photo shimmer h-24 sm:h-28"></div>
+                <div class="space-y-2 bg-tar px-3 py-2.5">
+                  <div class="skeleton-line h-3.5 w-2/3 bg-white/10"></div>
+                  <div class="skeleton-line h-3.5 w-1/3 bg-sign/30"></div>
                 </div>
               {/if}
             </svelte:element>

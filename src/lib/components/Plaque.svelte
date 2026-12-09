@@ -1,14 +1,21 @@
 <script lang="ts">
-  // Museum-style caption plaque: black strip, mono text, orange exhibit number
+  // Exhibit caption under a featured photo, in the normal card colours
   export let code: string;
   export let lines: string[] = [];
+  export let note = '';
+
+  $: shown = lines.filter(Boolean);
 </script>
 
-<div class="bg-ink px-4 py-3">
-  <p class="font-mono text-xs font-bold uppercase tracking-[0.22em] text-sign">{code}</p>
-  {#if lines.filter(Boolean).length}
-    <p class="mt-1 font-mono text-[13px] leading-relaxed text-gallery/75">
-      {lines.filter(Boolean).join('  ·  ')}
-    </p>
+<div class="bg-card px-4 py-3 text-ink">
+  <p class="text-[13px] font-semibold text-ink-2">{code}</p>
+  {#if shown.length}
+    <p class="mt-0.5 text-xl font-extrabold leading-tight">{shown[0]}</p>
+    {#if shown.length > 1}
+      <p class="meta-list mt-1 text-sm leading-relaxed text-ink-2">{#each shown.slice(1) as item}<span>{item}</span>{/each}</p>
+    {/if}
+  {/if}
+  {#if note}
+    <p class="mt-1.5 italic text-[15px] text-ink-2">{note}</p>
   {/if}
 </div>

@@ -5,6 +5,7 @@
   import { X, Loader2, LocateFixed, Check, Camera, MapPin, Send } from 'lucide-svelte';
   import DepthMeter from './DepthMeter.svelte';
   import { SIZES, getSizeFromSeverity, playPopSound, CLOUDINARY_CLOUD_NAME, SUPABASE_URL, SUPABASE_ANON_KEY, geocodeName, type Report } from '$lib/stores';
+  import { tokenHex } from '$lib/theme';
   
   export let onClose: () => void;
   export let onCreate: (report: Report) => void;
@@ -321,7 +322,8 @@
         image_url: imageUrl,
         location: typeof locObj === 'object' ? JSON.stringify(locObj) : locObj,
         severity,
-        votes: 0,
+        // The server sets the real votes and date; these only show if its reply has no row
+        votes: 1,
         created_at: new Date().toISOString()
       };
 
@@ -361,7 +363,7 @@
         spread: 70,
         origin: { y: 0.6 },
         zIndex: 10001,
-        colors: ['#ff5c1f', '#ff8f63', '#ffd2bd']
+        colors: [tokenHex('sign', '#f6c400'), tokenHex('sign-light', '#ffd84d'), tokenHex('tar', '#111111')]
       });
 
       setTimeout(() => {
@@ -382,7 +384,7 @@
 
 <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" transition:fade={{ duration: 150 }}>
   <div
-    class="max-h-[94vh] w-full max-w-xl overflow-y-auto rounded-t-none bg-card text-ink shadow-[0_32px_64px_-16px_rgb(0_0_0/0.4)] ring-1 ring-ink/5 sm:rounded-none"
+    class="max-h-[94vh] w-full max-w-xl overflow-y-auto rounded-t-none bg-card text-ink shadow-[0_32px_64px_-16px_rgb(0_0_0/0.4)] ring-1 ring-ink/5 sm:rounded-lg"
     style="padding-bottom: env(safe-area-inset-bottom);"
     role="dialog"
     aria-modal="true"
@@ -391,12 +393,12 @@
   >
     <!-- Grab handle on phones -->
     <div class="flex justify-center pt-3 sm:hidden" aria-hidden="true">
-      <span class="h-1 w-10 rounded-none bg-ink/15"></span>
+      <span class="h-1 w-10 rounded-full bg-ink/15"></span>
     </div>
 
     <div class="flex items-start justify-between gap-4 px-6 pb-2 pt-4 sm:px-8 sm:pt-7">
       <div>
-        <h2 id="upload-title" class="font-display text-[1.75rem] font-bold leading-tight tracking-[-0.025em]">Report a pothole</h2>
+        <h2 id="upload-title" class="text-[1.75rem] font-extrabold leading-tight tracking-[-0.025em]">Report a pothole</h2>
         <p class="mt-1 text-sm text-ink-2">Three quick steps. It takes under a minute.</p>
       </div>
       <button
@@ -404,7 +406,7 @@
         use:focusOnOpen
         on:click={onClose}
         aria-label="Close"
-        class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-none bg-raised text-ink-2 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+        class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md bg-raised text-ink-2 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
       >
         <X size={18} aria-hidden="true" />
       </button>
@@ -412,10 +414,10 @@
 
     {#if uploadSuccess}
       <div class="flex flex-col items-center px-6 pb-14 pt-10 text-center" role="status">
-        <span class="flex h-20 w-20 items-center justify-center rounded-none bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+        <span class="flex h-20 w-20 items-center justify-center rounded-md bg-sign text-tar">
           <Check size={40} strokeWidth={2.5} aria-hidden="true" />
         </span>
-        <h3 class="mt-5 font-display text-2xl font-bold tracking-[-0.02em]">Report sent</h3>
+        <h3 class="mt-5 text-2xl font-extrabold tracking-[-0.02em]">Report sent</h3>
         <p class="mt-2 max-w-xs text-ink-2">It's on the board now. Thanks for keeping the roads honest.</p>
       </div>
     {:else}
@@ -423,13 +425,13 @@
         <!-- 1. Photo -->
         <section>
           <h3 class="mb-3 flex items-center gap-2.5 text-[15px] font-semibold">
-            <span class="flex h-6 w-6 items-center justify-center rounded-none text-sm font-bold {isPothole ? 'bg-emerald-500 text-white' : 'bg-ink text-gallery'}">
+            <span class="flex h-6 w-6 items-center justify-center rounded text-sm font-bold {isPothole ? 'bg-sign text-tar' : 'bg-ink text-gallery'}">
               {#if isPothole}<Check size={14} strokeWidth={3} aria-hidden="true" />{:else}1{/if}
             </span>
             Add a photo
           </h3>
           <label
-            class="group relative flex aspect-[16/10] flex-col sm:aspect-[2/1] items-center justify-center overflow-hidden rounded-none focus-within:ring-2 focus-within:ring-sign
+            class="group relative flex aspect-[16/10] flex-col sm:aspect-[2/1] items-center justify-center overflow-hidden rounded-lg focus-within:ring-2 focus-within:ring-sign
               {preview ? 'bg-black' : 'border-2 border-dashed border-ink/15 bg-raised/60 transition-colors hover:border-sign/60 hover:bg-sign/5'}
               {scanning || uploading ? 'cursor-wait' : 'cursor-pointer'}"
           >
@@ -441,17 +443,17 @@
               {/if}
               <span class="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2">
                 {#if isPothole}
-                  <span class="flex items-center gap-1.5 rounded-none bg-emerald-500 px-3 py-1.5 text-[13px] font-semibold text-white">
+                  <span class="flex items-center gap-1.5 rounded bg-sign px-3 py-1.5 text-[13px] font-semibold text-tar">
                     <Check size={14} strokeWidth={3} aria-hidden="true" />
                     Pothole confirmed
                   </span>
                 {:else if rejected}
-                  <span class="flex items-center gap-1.5 rounded-none bg-red-600 px-3 py-1.5 text-[13px] font-semibold text-white">
+                  <span class="flex items-center gap-1.5 rounded bg-tar px-3 py-1.5 text-[13px] font-semibold text-white">
                     <X size={14} strokeWidth={3} aria-hidden="true" />
                     Not a pothole
                   </span>
                 {:else if scanning}
-                  <span class="flex items-center gap-2 rounded-none bg-black/70 px-3 py-1.5 text-[13px] font-medium text-white backdrop-blur">
+                  <span class="flex items-center gap-2 rounded bg-black/70 px-3 py-1.5 text-[13px] font-medium text-white backdrop-blur">
                     <Loader2 size={14} class="animate-spin" aria-hidden="true" />
                     Checking for a pothole
                   </span>
@@ -459,11 +461,11 @@
                   <span></span>
                 {/if}
                 {#if !scanning && !uploading}
-                  <span class="rounded-none bg-black/70 px-3 py-1.5 text-[13px] font-medium text-white backdrop-blur transition-colors group-hover:bg-black/85">Change photo</span>
+                  <span class="rounded bg-black/70 px-3 py-1.5 text-[13px] font-medium text-white backdrop-blur transition-colors group-hover:bg-black/85">Change photo</span>
                 {/if}
               </span>
             {:else}
-              <span class="flex h-14 w-14 items-center justify-center rounded-none bg-sign/15 text-sign-ink transition-transform group-hover:scale-105">
+              <span class="flex h-14 w-14 items-center justify-center rounded-md bg-sign/15 text-sign-ink transition-transform group-hover:scale-105">
                 <Camera size={24} strokeWidth={1.75} aria-hidden="true" />
               </span>
               <span class="mt-3 font-semibold">Tap to add a photo</span>
@@ -472,13 +474,13 @@
             <input type="file" accept="image/*" class="sr-only" on:change={handleFileChange} disabled={scanning || uploading} />
           </label>
           <!-- Always in the page so screen readers announce changes -->
-          <p class="mt-2.5 text-sm font-medium empty:hidden {statusIsError ? 'text-red-600 dark:text-red-400' : 'text-ink-2'}" role="status">{aiStatus}</p>
+          <p class="mt-2.5 text-sm font-medium empty:hidden {statusIsError ? 'font-bold text-sign-ink' : 'text-ink-2'}" role="status">{aiStatus}</p>
         </section>
 
         <!-- 2. Location -->
         <section>
           <h3 class="mb-3 flex items-center gap-2.5 text-[15px] font-semibold">
-            <span class="flex h-6 w-6 items-center justify-center rounded-none text-sm font-bold {location ? 'bg-emerald-500 text-white' : 'bg-ink text-gallery'}">
+            <span class="flex h-6 w-6 items-center justify-center rounded text-sm font-bold {location ? 'bg-sign text-tar' : 'bg-ink text-gallery'}">
               {#if location}<Check size={14} strokeWidth={3} aria-hidden="true" />{:else}2{/if}
             </span>
             <label for="location-input">Where is it?</label>
@@ -498,10 +500,10 @@
                 role="combobox"
                 aria-expanded={showSuggestions}
                 aria-controls="location-suggestions"
-                class="h-12 w-full rounded-none border-0 bg-raised/60 pl-10 pr-3 text-base text-ink outline-none ring-1 ring-ink/10 transition-shadow placeholder:text-ink-3 focus:bg-card focus:ring-2 focus:ring-sign sm:text-sm"
+                class="h-12 w-full rounded-md border-0 bg-raised/60 pl-10 pr-3 text-base text-ink outline-none ring-1 ring-ink/10 transition-shadow placeholder:text-ink-3 focus:bg-card focus:ring-2 focus:ring-sign sm:text-sm"
               />
               {#if showSuggestions}
-                <ul id="location-suggestions" role="listbox" aria-label="Location suggestions" class="absolute left-0 right-0 top-full z-10 mt-1 border-2 border-ink bg-card shadow-[4px_4px_0_rgb(var(--shadow)/0.2)]">
+                <ul id="location-suggestions" role="listbox" aria-label="Location suggestions" class="absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden rounded-md border-2 border-ink bg-card shadow-[4px_4px_0_rgb(17_17_17/0.2)]">
                   {#each suggestions as s (s.label + s.lat)}
                     <li role="option" aria-selected="false">
                       <button
@@ -522,7 +524,7 @@
               type="button"
               on:click={detectLocation}
               disabled={isLocating}
-              class="flex h-12 flex-shrink-0 items-center gap-2 rounded-none bg-raised px-4 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-gallery disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+              class="flex h-12 flex-shrink-0 items-center gap-2 rounded-md bg-raised px-4 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-gallery disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
             >
               {#if isLocating}
                 <Loader2 size={16} class="animate-spin" aria-hidden="true" />
@@ -534,14 +536,14 @@
             </button>
           </div>
           {#if locationError}
-            <p class="mt-2.5 text-sm font-medium text-red-600 dark:text-red-400" role="alert">{locationError}</p>
+            <p class="mt-2.5 text-sm font-bold text-sign-ink" role="alert">{locationError}</p>
           {/if}
         </section>
 
         <!-- 3. Severity -->
         <section>
           <h3 id="severity-heading" class="mb-3 flex items-center gap-2.5 text-[15px] font-semibold">
-            <span class="flex h-6 w-6 items-center justify-center rounded-none text-sm font-bold {severity ? 'bg-emerald-500 text-white' : 'bg-ink text-gallery'}">
+            <span class="flex h-6 w-6 items-center justify-center rounded text-sm font-bold {severity ? 'bg-sign text-tar' : 'bg-ink text-gallery'}">
               {#if severity}<Check size={14} strokeWidth={3} aria-hidden="true" />{:else}3{/if}
             </span>
             How deep does it go?
@@ -552,13 +554,16 @@
                 type="button"
                 on:click={() => severity = s.level}
                 aria-pressed={severity === s.level}
-                class="flex flex-col items-start gap-2 rounded-none px-3 py-2.5 text-left text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign
+                class="flex flex-col items-start gap-2 rounded-md px-3 py-2.5 text-left text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign
                   {severity === s.level
                     ? 'bg-sign/10 text-ink ring-2 ring-sign'
                     : 'bg-raised/60 text-ink-2 ring-1 ring-ink/5 hover:bg-raised hover:text-ink'}"
               >
                 <DepthMeter level={s.level} />
-                {s.label}
+                <span>
+                  <span class="block">{s.name}</span>
+                  <span class="block font-normal text-ink-3">{s.label}</span>
+                </span>
               </button>
             {/each}
           </div>
@@ -572,7 +577,7 @@
             type="button"
             on:click={handleUpload}
             disabled={uploading || scanning || !file || !location || !isPothole || !severity}
-            class="flex h-[52px] w-full items-center justify-center gap-2 rounded-none bg-ink font-semibold text-gallery transition-colors hover:bg-ink/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed disabled:bg-raised disabled:text-ink-3"
+            class="flex h-[52px] w-full items-center justify-center gap-2 rounded-md bg-ink font-semibold text-gallery transition-colors hover:bg-ink/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed disabled:bg-raised disabled:text-ink-3"
           >
             {#if uploading}
               <Loader2 size={18} class="animate-spin" aria-hidden="true" />
@@ -582,7 +587,7 @@
               Send report
             {/if}
           </button>
-          <p class="mt-3 text-center text-sm font-medium empty:hidden {sendStatus.startsWith('Upload failed') ? 'text-red-600 dark:text-red-400' : 'text-ink-2'}" role="status">{sendStatus}</p>
+          <p class="mt-3 text-center text-sm font-medium empty:hidden {sendStatus.startsWith('Upload failed') ? 'font-bold text-sign-ink' : 'text-ink-2'}" role="status">{sendStatus}</p>
           {#if missing.length > 0 && !uploading}
             <p class="mt-3 text-center text-sm text-ink-3">Still needed: {missing.join(', ')}</p>
           {/if}

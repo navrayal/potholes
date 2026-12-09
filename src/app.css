@@ -2,35 +2,74 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Theme colours as RGB channels, used by tailwind.config.js */
+/* Theme colours as RGB channels, used by tailwind.config.js.
+   One colour family: road-sign yellow in a few shades, plus black and asphalt greys */
 :root {
-  --gallery: 250 247 242;
+  --gallery: 245 240 225;
   --card: 255 255 255;
-  --raised: 241 236 228;
-  --ink: 28 25 23;
-  --ink-2: 87 83 78;
-  --ink-3: 120 113 108;
-  --sign: 255 92 31;
-  --sign-light: 255 122 69;
-  --sign-ink: 194 65 12;
-  --shadow: 28 25 23;
-  --font-display: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
-  --font-body: 'Inter Variable', system-ui, sans-serif;
+  --raised: 255 251 234;
+  --ink: 17 17 17;
+  --ink-2: 74 70 62;
+  --ink-3: 99 94 84;
+  --sign: 246 196 0;
+  --sign-light: 255 216 77;
+  --sign-ink: 138 106 0;
   color-scheme: light;
 }
 
-/* Dark: warm charcoal, like wet asphalt at night, with a brighter cone orange */
+/* Road colours: the same in light and dark, for signs and asphalt surfaces.
+   tar is sign black, road is the asphalt base, road-raised a lifted panel on it,
+   road-line the divider lines on asphalt, chalk the quiet text on asphalt */
+:root {
+  --tar: 17 17 17;
+  --road: 28 29 31;
+  --road-raised: 35 36 39;
+  --road-line: 58 59 62;
+  --chalk: 201 197 188;
+}
+
+/* Fonts: change a family here (and its import in src/routes/+layout.svelte).
+   display: big headlines, section titles and big numbers, condensed like city signage
+   body: everything else, a sturdy plain grotesque that stays readable small */
+:root {
+  --font-display: 'Big Shoulders Variable', 'Arial Narrow', system-ui, sans-serif;
+  --font-body: 'Archivo Variable', system-ui, sans-serif;
+}
+
+/* Asphalt: the road surface behind the dark sections (header, hero, bands, footer).
+   Change the picture, its tile size, or how much the dark tint hides it here.
+   The tint keeps white and yellow text readable over the gravel. */
+:root {
+  --asphalt-texture: url('/textures/asphalt.webp');
+  --asphalt-size: 256px;
+  --asphalt-tint: rgb(var(--road) / 0.45);
+  /* Dark mode only: the whole page sits on fainter asphalt, so cards stay calm on top */
+  --asphalt-page-tint: rgb(var(--road) / 0.78);
+}
+.asphalt,
+.road-board {
+  background-color: rgb(var(--road));
+  background-image: linear-gradient(var(--asphalt-tint), var(--asphalt-tint)), var(--asphalt-texture);
+  background-size: auto, var(--asphalt-size);
+  background-repeat: repeat;
+}
+.dark .road-page {
+  background-image: linear-gradient(var(--asphalt-page-tint), var(--asphalt-page-tint)), var(--asphalt-texture);
+  background-size: auto, var(--asphalt-size);
+  background-repeat: repeat;
+}
+
+/* Dark: asphalt at night; the yellow stays the same, the ink flips */
 .dark {
-  --gallery: 18 16 14;
-  --card: 30 27 24;
-  --raised: 42 38 34;
-  --ink: 244 239 232;
-  --ink-2: 196 188 178;
-  --ink-3: 148 140 131;
-  --sign: 255 112 56;
-  --sign-light: 255 143 99;
-  --sign-ink: 255 143 99;
-  --shadow: 0 0 0;
+  --gallery: 28 29 31;
+  --card: 35 36 39;
+  --raised: 42 43 46;
+  --ink: 244 239 225;
+  --ink-2: 201 197 188;
+  --ink-3: 160 155 146;
+  --sign: 246 196 0;
+  --sign-light: 255 216 77;
+  --sign-ink: 255 216 77;
   color-scheme: dark;
 }
 
@@ -51,7 +90,7 @@ body {
   padding-right: env(safe-area-inset-right);
 }
 
-h1, h2, h3, h4, h5, h6 {
+h1, h2 {
   font-family: var(--font-display);
 }
 
@@ -61,9 +100,65 @@ html {
   background-color: rgb(var(--gallery));
 }
 
-/* Map tiles have no dark set, so dim and invert them in dark mode */
-.dark .leaflet-tile-pane {
-  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9);
+/* Map text in the site's body font */
+.maplibregl-map {
+  font-family: var(--font-body);
+}
+
+/* Map pop-ups: a white sign plate with a black border and hard shadow, like the cards.
+   .maplibregl-map in front beats the map SDK's own stylesheet, which loads later */
+.maplibregl-map .maplibregl-popup-content {
+  padding: 12px 36px 12px 14px;
+  border: 2px solid rgb(var(--tar));
+  border-radius: 8px;
+  background: rgb(var(--card));
+  color: rgb(var(--ink));
+  box-shadow: 4px 4px 0 rgb(var(--tar));
+  font-size: 14px;
+  line-height: 1.5;
+}
+.dark .maplibregl-map .maplibregl-popup-content {
+  border-color: rgb(255 255 255 / 0.15);
+  box-shadow: 4px 4px 0 rgb(0 0 0 / 0.5);
+}
+.maplibregl-map .maplibregl-popup-content strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.maplibregl-map .maplibregl-popup-content .meta-list {
+  color: rgb(var(--ink-2));
+}
+.maplibregl-map .map-popup-note {
+  margin-top: 6px;
+  font-size: 13px;
+  font-style: italic;
+  color: rgb(var(--ink-3));
+}
+.maplibregl-map .maplibregl-popup-close-button {
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  font-size: 20px;
+  line-height: 22px;
+  color: rgb(var(--ink-3));
+}
+.maplibregl-map .maplibregl-popup-close-button:hover {
+  background: none;
+  color: rgb(var(--ink));
+}
+/* The state name and count shown while hovering a state: smaller, no close button */
+.maplibregl-map .state-tooltip .maplibregl-popup-content {
+  padding: 6px 10px;
+  border-width: 1px;
+  box-shadow: 2px 2px 0 rgb(var(--tar));
+  font-size: 13px;
+}
+.maplibregl-map .state-tooltip .maplibregl-popup-content strong {
+  margin: 0;
+  font-size: 14px;
 }
 
 ::-webkit-scrollbar {
@@ -95,7 +190,7 @@ html {
   to { background-position: -200% 0; }
 }
 .shimmer {
-  background-image: linear-gradient(100deg, transparent 35%, rgb(var(--ink) / 0.06) 50%, transparent 65%);
+  background-image: linear-gradient(100deg, transparent 35%, var(--shimmer-glow, rgb(var(--ink) / 0.06)) 50%, transparent 65%);
   background-size: 200% 100%;
   background-repeat: no-repeat;
 }
@@ -103,50 +198,63 @@ html {
   .shimmer { animation: shimmer 1.6s linear infinite; }
 }
 
-/* Leaderboard bars grow to their width once the section scrolls into view */
-.stat-bar {
-  width: 0;
-  transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--bar-delay, 0ms);
-}
-.is-inview .stat-bar {
-  width: var(--w);
-}
-@media (prefers-reduced-motion: reduce) {
-  .stat-bar { width: var(--w); transition: none; }
+/* Hazard stripe: yellow and black diagonal bands, like the barriers at road works */
+.hazard {
+  background: repeating-linear-gradient(-45deg, rgb(var(--sign)) 0 18px, rgb(var(--tar)) 18px 36px);
 }
 
-/* Text selection: cone orange, ink text */
+/* Text selection: sign yellow, ink text */
 ::selection {
   background-color: rgb(var(--sign));
-  color: rgb(var(--ink));
+  color: rgb(var(--tar));
 }
 
-/* Fame plate: paparazzi treatment — a camera flash sweeps the plate,
-   it pops like the cameras are going off, and a star twinkles on the corner.
-   Cycles every 4.5s; off entirely for reduced-motion users. */
-@keyframes fame-flash {
-  from { transform: translateX(-120%) skewX(-12deg); }
-  to { transform: translateX(480%) skewX(-12deg); }
-}
-@keyframes fame-pop {
-  0%, 100% { transform: rotate(-1deg) scale(1); }
-  5% { transform: rotate(-1deg) scale(1.05); }
-  13% { transform: rotate(-1deg) scale(1); }
-}
-@keyframes fame-twinkle {
-  0%, 100% { opacity: 0.15; transform: scale(0.5) rotate(0deg); }
-  8% { opacity: 1; transform: scale(1.15) rotate(20deg); }
-  20% { opacity: 0.3; transform: scale(0.6) rotate(32deg); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .fame-plate { animation: fame-pop 6s ease-in-out infinite; }
-  .fame-flash { animation: fame-flash 2.8s linear infinite; }
-  .fame-star { animation: fame-twinkle 6s ease-in-out 0.2s infinite; }
+/* Inline lists of short facts, split by a drawn dot (the font's middle dot sits off-centre) */
+.meta-list > * + *::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin: 0 0.5em;
+  border-radius: 9999px;
+  background: currentColor;
+  vertical-align: middle;
 }
 
-/* Asphalt: dark road surface with a faint noise grain, theme-invariant
-   (used only by the stats strip — a piece of road embedded in the gallery) */
-.asphalt {
-  background-color: #191613;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+/* --- Shared pieces: change a look here and every use follows --- */
+@layer components {
+  /* Yellow sign button. Size it with padding and height where it is used */
+  .btn-sign {
+    @apply inline-flex items-center justify-center gap-2 rounded-md border-2 border-tar bg-sign font-bold text-tar transition-colors hover:bg-sign-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-transparent;
+  }
+  /* Add to .btn-sign for the hard black shadow that presses in on hover */
+  .btn-press {
+    @apply shadow-[4px_4px_0_rgb(var(--tar))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:bg-sign hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none;
+  }
+  /* Small yellow label with a black border, like a sign plate */
+  .sign-tag {
+    @apply inline-flex items-center gap-2 rounded-md border-2 border-tar bg-sign px-2.5 py-1 text-sm font-extrabold text-tar;
+  }
+  /* Yellow warning diamond. Set its size where it is used */
+  .sign-diamond {
+    @apply rotate-45 border-2 border-tar bg-sign;
+  }
+  /* Asphalt panel with white text, dark in both themes */
+  .road-board {
+    @apply rounded-xl border-[3px] border-tar text-white dark:border-white/15;
+  }
+  /* Loading placeholders: a dark road block where a photo will be, and grey bars for text.
+     Use with .shimmer for the moving sweep */
+  .skeleton-photo {
+    @apply w-full bg-road;
+    --shimmer-glow: rgb(255 255 255 / 0.07);
+  }
+  .skeleton-line {
+    @apply rounded-sm bg-ink/10;
+  }
+  /* Every pothole photo frame: same backing and the same slight lift in contrast */
+  .photo {
+    @apply bg-road object-cover;
+    filter: contrast(1.06) saturate(1.05);
+  }
 }

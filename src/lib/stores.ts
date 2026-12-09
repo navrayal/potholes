@@ -13,15 +13,16 @@ type ReportLocation = Report['location'] | null | undefined;
 
 // Severity configuration
 // note: the joke line shown with each pothole
+// label: the plain depth word; name: the pothole's nickname at that depth
 export const SIZES = [
-  { level: 1, label: 'Mild', color: 'bg-emerald-500', note: 'An early, modest work. Rattles teeth, spares tyres.' },
-  { level: 2, label: 'Moderate', color: 'bg-emerald-500', note: 'A favourite among commuters and their spines.' },
-  { level: 3, label: 'Serious', color: 'bg-amber-500', note: 'Best experienced at speed, and only once.' },
-  { level: 4, label: 'Severe', color: 'bg-amber-500', note: 'Has ended the careers of several hubcaps.' },
-  { level: 5, label: 'Critical', color: 'bg-orange-600', note: 'Visitors are advised to approach on foot.' },
-  { level: 6, label: 'Extreme', color: 'bg-orange-600', note: 'Fills up every monsoon. Swimming lessons included.' },
-  { level: 7, label: 'Catastrophic', color: 'bg-red-600', note: 'Large enough to deserve its own PIN code.' },
-  { level: 8, label: 'Apocalyptic', color: 'bg-red-600', note: 'Scientists are still looking for the bottom.' }
+  { level: 1, label: 'Mild', name: 'Coffee Spiller', note: 'An early, modest work. Rattles teeth, spares tyres.' },
+  { level: 2, label: 'Moderate', name: 'Ankle Breaker', note: 'A favourite among commuters and their spines.' },
+  { level: 3, label: 'Serious', name: 'Spine Adjuster', note: 'Best experienced at speed, and only once.' },
+  { level: 4, label: 'Severe', name: 'Rim Reaper', note: 'Has ended the careers of several hubcaps.' },
+  { level: 5, label: 'Critical', name: 'Suspension Assassin', note: 'Visitors are advised to approach on foot.' },
+  { level: 6, label: 'Extreme', name: 'Swimming Pool', note: 'Fills up every monsoon. Swimming lessons included.' },
+  { level: 7, label: 'Catastrophic', name: 'Pedestrian Abyss', note: 'Large enough to deserve its own PIN code.' },
+  { level: 8, label: 'Apocalyptic', name: 'Black Hole', note: 'Scientists are still looking for the bottom.' }
 ];
 
 // Whole days since the report, or null for a missing or invalid date
@@ -205,6 +206,25 @@ export function rankStates(list: Report[]): { state: string; potholes: number; h
     .sort((a, b) => b.hits - a.hits || b.potholes - a.potholes || a.state.localeCompare(b.state));
 }
 
+// Number of reports per state; reports with no known state are left out
+export function countByState(list: Report[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const r of list) {
+    const state = stateOf(r.location);
+    if (state) counts.set(state, (counts.get(state) ?? 0) + 1);
+  }
+  return counts;
+}
+
+// How strongly the map shades a state, from 0 (no reports) to SHADE_LEVELS (the most).
+// Square-root steps, so one busy state doesn't leave every other state pale.
+export const SHADE_LEVELS = 5;
+
+export function stateShade(count: number, max: number): number {
+  if (!(count > 0) || !(max > 0)) return 0;
+  return Math.min(SHADE_LEVELS, Math.ceil(SHADE_LEVELS * Math.sqrt(count / max)));
+}
+
 // One Hall of Fame award: the report it goes to, and which record it celebrates
 export type Award = { kind: 'old' | 'deep' | 'rising'; data: Report };
 
@@ -262,46 +282,23 @@ export function loadVotedIds(savedIds: string | null, savedCounts: string | null
   return ids;
 }
 
+// A random id for this browser, made once and kept, so the server can allow
+// one vote per pothole per browser. Same pattern the server accepts.
+export const VOTER_ID_PATTERN = /^[A-Za-z0-9-]{16,64}$/;
+
+export function getVoterId(
+  storage: Pick<Storage, 'getItem' | 'setItem'>,
+  makeId: () => string = () => crypto.randomUUID()
+): string {
+  const saved = storage.getItem('voterId');
+  if (saved && VOTER_ID_PATTERN.test(saved)) return saved;
+  const id = makeId();
+  storage.setItem('voterId', id);
+  return id;
+}
+
 export function shareUrl(origin: string, id: string): string {
   return `${origin}/?pothole=${encodeURIComponent(id)}`;
-}
-
-// A ready-to-send note to the local authority about one pothole
-export function authorityEmail(r: Report, link: string, now: Date = new Date()): { subject: string; body: string } {
-  const place = getDisplayLocation(r.location);
-  const address = fullLocation(r.location) || place;
-  const size = getSizeFromSeverity(r.severity);
-  const days = daysOnDisplay(r.created_at, now);
-  const votes = Number(r.votes) || 0;
-  const hitLine = votes === 1 ? '1 person has reported hitting it' : `${votes.toLocaleString('en-IN')} people have reported hitting it`;
-  const ageLine = days === null ? '' : days === 0 ? ' It was reported today.' : ` It was reported ${days.toLocaleString('en-IN')} ${days === 1 ? 'day' : 'days'} ago.`;
-  return {
-    subject: `Pothole at ${place}: ${hitLine}`,
-    body: [
-      'Hello,',
-      '',
-      `There is a pothole at ${address}. Residents rate it ${size.label.toLowerCase()} (${size.level} of 8), and ${hitLine}.${ageLine}`,
-      '',
-      `Photo and details: ${link}`,
-      '',
-      'Could you please arrange for it to be repaired?',
-      '',
-      'Thank you,',
-      'A resident'
-    ].join('\n')
-  };
-}
-
-export function authorityMailto(r: Report, link: string, now: Date = new Date()): string {
-  const { subject, body } = authorityEmail(r, link, now);
-  return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-}
-
-export function authorityPostUrl(r: Report, link: string): string {
-  const votes = Number(r.votes) || 0;
-  const who = votes === 1 ? '1 person has' : `${votes.toLocaleString('en-IN')} people have`;
-  const text = `${who} hit this pothole at ${getDisplayLocation(r.location)}. Still waiting for a fix. #potholes`;
-  return `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(link)}`;
 }
 
 export function formatDate(dateStr: string, now: Date = new Date()): string {

@@ -29,25 +29,24 @@ export function normalizeRow(row: any): Report {
   return { ...row, location } as Report;
 }
 
-// The recent 100 plus the top 3 by votes, merged, de-duplicated by id and
-// sorted newest first; [] when the request fails or the config is missing
+// Rows per request when loading everything; Supabase returns at most 1000 rows per request
+export const ALL_BATCH = 1000;
+// Stop after this many batches, so a broken server can't keep the loop going forever
+const MAX_BATCHES = 50;
+
+// Every report, newest first, loaded in batches; [] when any request fails or the config is missing
 export async function fetchAllReports(fetchFn: typeof fetch = fetch): Promise<Report[]> {
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return [];
-  const [recentRes, topRes] = await Promise.all([
-    fetchFn(`${SUPABASE_URL}/rest/v1/potholes?select=${COLUMNS}&order=created_at.desc&limit=100`, { headers: restHeaders() }),
-    fetchFn(`${SUPABASE_URL}/rest/v1/potholes?select=${COLUMNS}&order=votes.desc&limit=3`, { headers: restHeaders() })
-  ]);
-  if (!recentRes.ok || !topRes.ok) return [];
-  const recentData = await recentRes.json();
-  const topData = await topRes.json();
-
-  const uniqueMap = new Map<string, Report>();
-  for (const item of [...recentData, ...topData]) {
-    if (!uniqueMap.has(item.id)) uniqueMap.set(item.id, normalizeRow(item));
+  const all: Report[] = [];
+  for (let batch = 0; batch < MAX_BATCHES; batch++) {
+    const url = `${SUPABASE_URL}/rest/v1/potholes?select=${COLUMNS}&order=${SORT_ORDERS.recent}&limit=${ALL_BATCH}&offset=${batch * ALL_BATCH}`;
+    const res = await fetchFn(url, { headers: restHeaders() });
+    if (!res.ok) return [];
+    const rows = await res.json();
+    all.push(...(rows as any[]).map(normalizeRow));
+    if (rows.length < ALL_BATCH) break;
   }
-  return Array.from(uniqueMap.values()).sort((a, b) =>
-    new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-  );
+  return all;
 }
 
 // The URL one page of the register is fetched from
@@ -64,9 +63,13 @@ export async function fetchReportPage(sort: PageSort, offset: number, fetchFn: t
   return (data as any[]).map(normalizeRow);
 }
 
-// One vote per pothole per browser; false when the vote did not count
-export async function sendVote(id: string | number, fetchFn: typeof fetch = fetch): Promise<boolean> {
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return false;
+// What happened to a vote: counted, already counted for this browser (409),
+// the network's daily limit for this pothole reached (429), or failed
+export type VoteResult = 'counted' | 'already' | 'limited' | 'failed';
+
+// One vote per pothole per browser, sent with this browser's id
+export async function sendVote(id: string | number, voter: string, fetchFn: typeof fetch = fetch): Promise<VoteResult> {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return 'failed';
   try {
     const res = await fetchFn(`${SUPABASE_URL}/functions/v1/vote-pothole`, {
       method: 'POST',
@@ -74,10 +77,12 @@ export async function sendVote(id: string | number, fetchFn: typeof fetch = fetc
         Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ id })
+      body: JSON.stringify({ id, voter })
     });
-    return res.ok;
+    if (res.ok) return 'counted';
+    if (res.status === 409) return 'already';
+    return res.status === 429 ? 'limited' : 'failed';
   } catch {
-    return false;
+    return 'failed';
   }
 }

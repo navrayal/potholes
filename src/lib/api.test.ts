@@ -13,7 +13,7 @@ vi.mock('$lib/stores', async (importOriginal) => {
 
 import {
   normalizeRow, fetchAllReports, fetchReportPage, reportPageUrl, sendVote,
-  PAGE_SIZE, type PageSort
+  PAGE_SIZE, ALL_BATCH, type PageSort
 } from './api';
 
 const BASE = 'https://supabase.test';
@@ -105,36 +105,69 @@ describe('fetchReportPage', () => {
 });
 
 describe('fetchAllReports', () => {
-  it('merges the recent 100 and the top 3, de-duplicates by id and sorts newest first', async () => {
+  // A server holding `total` rows (ids total..1, newest first) that pages by limit and offset
+  function server(total: number, failAtOffset = -1) {
+    const urls: string[] = [];
     const fetchFn = (async (url: any) => {
-      if (String(url).includes('limit=100')) {
-        return { ok: true, status: 200, json: async () => [
-          row({ id: '3', created_at: '2026-03-01T00:00:00.000Z' }),
-          row({ id: '2', created_at: '2026-02-01T00:00:00.000Z' }),
-          row({ id: '1', created_at: '2026-01-01T00:00:00.000Z' })
-        ] } as Response;
-      }
-      return { ok: true, status: 200, json: async () => [
-        row({ id: '4', votes: 99, created_at: '2026-04-01T00:00:00.000Z' }),
-        row({ id: '3', votes: 80, created_at: '2026-03-01T00:00:00.000Z' })
-      ] } as Response;
+      urls.push(String(url));
+      const params = new URL(String(url)).searchParams;
+      const limit = Number(params.get('limit'));
+      const offset = Number(params.get('offset'));
+      if (offset === failAtOffset) return { ok: false, status: 503, json: async () => ({}) } as Response;
+      const ids = Array.from({ length: Math.max(0, Math.min(limit, total - offset)) }, (_, i) => String(total - offset - i));
+      return { ok: true, status: 200, json: async () => ids.map(id => row({ id })) } as Response;
     }) as typeof fetch;
+    return { fetchFn, urls };
+  }
 
+  it('loads every row, past the old 100 limit, in one request when they fit', async () => {
+    const { fetchFn, urls } = server(370);
     const all = await fetchAllReports(fetchFn);
-    expect(all.map(r => r.id)).toEqual(['4', '3', '2', '1']);
-    expect(all.find(r => r.id === '3')?.votes).toBe(5); // the recent copy wins, first one kept
+    expect(all).toHaveLength(370);
+    expect(all[0].id).toBe('370');
+    expect(all[369].id).toBe('1');
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toBe(`${BASE}/rest/v1/potholes?select=${COLUMNS}&order=created_at.desc,id.desc&limit=${ALL_BATCH}&offset=0`);
   });
-  it('returns [] when either request is non-ok', async () => {
-    const okRecent = response([row()]);
-    const badTop = response({}, false, 503);
-    const fetchFn = (async (url: any) =>
-      String(url).includes('limit=100') ? okRecent(url) : badTop(url)) as typeof fetch;
-    await expect(fetchAllReports(fetchFn)).resolves.toEqual([]);
+
+  it('keeps asking for the next batch while batches come back full', async () => {
+    const { fetchFn, urls } = server(ALL_BATCH * 2 + 5);
+    const all = await fetchAllReports(fetchFn);
+    expect(all).toHaveLength(ALL_BATCH * 2 + 5);
+    expect(new Set(all.map(r => r.id)).size).toBe(all.length);
+    expect(urls.map(u => new URL(u).searchParams.get('offset'))).toEqual(['0', String(ALL_BATCH), String(ALL_BATCH * 2)]);
+  });
+
+  it('asks once more after an exactly full batch and stops on the empty one', async () => {
+    const { fetchFn, urls } = server(ALL_BATCH);
+    await expect(fetchAllReports(fetchFn)).resolves.toHaveLength(ALL_BATCH);
+    expect(urls).toHaveLength(2);
+  });
+
+  it('returns [] when there are no reports', async () => {
+    await expect(fetchAllReports(server(0).fetchFn)).resolves.toEqual([]);
+  });
+
+  it('parses JSON locations like the other loaders', async () => {
+    const fetchFn = response([row({ location: '{"lat":19.1,"lng":72.8}' })]);
+    const [first] = await fetchAllReports(fetchFn);
+    expect(first.location).toEqual({ lat: 19.1, lng: 72.8 });
+  });
+
+  it('returns [] when any batch fails, so half a list is never shown', async () => {
+    await expect(fetchAllReports(server(ALL_BATCH + 10, ALL_BATCH).fetchFn)).resolves.toEqual([]);
+    await expect(fetchAllReports(response({}, false, 503))).resolves.toEqual([]);
+  });
+
+  it('stops after a safe number of batches if the server never runs out', async () => {
+    const { fetchFn, urls } = server(Number.MAX_SAFE_INTEGER);
+    await fetchAllReports(fetchFn);
+    expect(urls.length).toBe(50);
   });
 });
 
 describe('sendVote', () => {
-  it('posts to the vote function and returns true on ok', async () => {
+  it('posts to the vote function and reports a counted vote on ok', async () => {
     let seenUrl = '';
     let seenInit: any = null;
     const fetchFn = (async (url: any, init: any) => {
@@ -143,17 +176,25 @@ describe('sendVote', () => {
       return { ok: true, status: 200, json: async () => ({}) } as Response;
     }) as typeof fetch;
 
-    await expect(sendVote('42', fetchFn)).resolves.toBe(true);
+    await expect(sendVote('42', 'voter-0123456789abcdef', fetchFn)).resolves.toBe('counted');
     expect(seenUrl).toBe(`${BASE}/functions/v1/vote-pothole`);
     expect(seenInit.method).toBe('POST');
-    expect(JSON.parse(seenInit.body)).toEqual({ id: '42' });
+    expect(JSON.parse(seenInit.body)).toEqual({ id: '42', voter: 'voter-0123456789abcdef' });
     expect(seenInit.headers.Authorization).toBe('Bearer test-anon-key');
   });
-  it('returns false on a non-ok response', async () => {
-    await expect(sendVote('42', response({}, false, 400))).resolves.toBe(false);
+  it('reports a repeat when the server says it is already counted (409)', async () => {
+    await expect(sendVote('42', 'voter-0123456789abcdef', response({}, false, 409))).resolves.toBe('already');
   });
-  it('returns false when the request throws', async () => {
+  it('reports the network limit when the server says too many (429)', async () => {
+    await expect(sendVote('42', 'voter-0123456789abcdef', response({}, false, 429))).resolves.toBe('limited');
+  });
+  it('reports a failure on any other non-ok response', async () => {
+    for (const status of [400, 404, 500]) {
+      await expect(sendVote('42', 'voter-0123456789abcdef', response({}, false, status))).resolves.toBe('failed');
+    }
+  });
+  it('reports a failure when the request throws', async () => {
     const fetchFn = (async () => { throw new Error('network down'); }) as typeof fetch;
-    await expect(sendVote('42', fetchFn)).resolves.toBe(false);
+    await expect(sendVote('42', 'voter-0123456789abcdef', fetchFn)).resolves.toBe('failed');
   });
 });

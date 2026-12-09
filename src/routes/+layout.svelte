@@ -1,6 +1,7 @@
 <script lang="ts">
-  import '@fontsource-variable/bricolage-grotesque';
-  import '@fontsource-variable/inter';
+  // Font files; the families are set in app.css (--font-body, --font-display)
+  import '@fontsource-variable/archivo';
+  import '@fontsource-variable/big-shoulders';
   import '../app.css';
 </script>
 

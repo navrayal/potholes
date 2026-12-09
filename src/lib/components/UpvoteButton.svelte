@@ -7,8 +7,8 @@
   export let votes: number = 0;
   export let voted = false;
   export let soundEnabled: boolean = true;
-  // Compact variant for tight card footers; full variant for the detail modal
-  export let compact = false;
+  // Full width for the detail modal; the card footer passes false
+  export let fullWidth = true;
 
   let popped = false;
 
@@ -30,24 +30,21 @@
   on:click={handleClick}
   aria-pressed={voted}
   aria-label={voted ? `You hit this, ${votes} so far` : `I hit this too, ${votes} so far`}
-  class="group/vote flex flex-shrink-0 items-center justify-center whitespace-nowrap border-2 font-mono font-bold transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign focus-visible:ring-offset-2
-    {compact ? 'h-8 gap-1 px-2.5' : 'h-11 w-full gap-2 px-4'}
-    {compact && !voted
-      ? 'border-ink bg-sign text-ink hover:bg-ink hover:text-gallery'
-      : voted
-        ? 'border-ink/15 bg-card text-ink'
-        : 'border-ink bg-card text-ink hover:bg-ink hover:text-gallery'}
-    {compact ? 'active:translate-x-[1px] active:translate-y-[1px]' : 'active:translate-x-[1px] active:translate-y-[1px]'}"
+  class="group/vote flex flex-shrink-0 items-center whitespace-nowrap rounded-md border-2 font-bold transition-[background-color,color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2
+    {fullWidth ? 'h-11 w-full justify-center gap-2 px-4' : 'h-11 w-fit gap-2 px-4'}
+    {voted
+      ? 'border-ink/20 bg-card text-ink hover:border-ink/40 focus-visible:ring-sign'
+      : 'border-tar bg-sign text-tar hover:bg-tar hover:text-sign focus-visible:ring-ink'}
+    active:translate-x-[1px] active:translate-y-[1px]"
 >
   {#if voted}
-    <Check size={compact ? 12 : 16} strokeWidth={2.5} aria-hidden="true" />
-    {#if !compact}<span aria-hidden="true">You hit this</span>{/if}
-  {:else if compact}
-    <Plus size={12} strokeWidth={3} aria-hidden="true" />
+    <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+    <span aria-hidden="true">You hit this</span>
   {:else}
+    <Plus size={16} strokeWidth={3} aria-hidden="true" />
     <span aria-hidden="true">I hit this too</span>
   {/if}
-  <span class="inline-flex items-center font-bold transition-[transform,color] duration-150 {compact && !voted ? 'text-ink' : 'text-sign-ink'} {compact && !voted ? '' : 'group-hover/vote:text-sign-light dark:group-hover/vote:text-[#c2410c]'} {popped ? 'scale-125' : ''}" aria-hidden="true">
-    <AnimatedCounter value={votes} fontSize={compact ? 13 : 15} />
+  <span class="inline-flex items-center font-bold transition-[transform,color] duration-150 {voted ? 'text-ink group-hover/vote:text-sign-ink' : 'text-tar group-hover/vote:text-sign'} {popped ? 'scale-125' : ''}" aria-hidden="true">
+    <AnimatedCounter value={votes} fontSize={15} />
   </span>
 </button>
