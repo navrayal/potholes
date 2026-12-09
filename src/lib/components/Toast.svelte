@@ -7,9 +7,9 @@
   export let onClose: () => void;
 
   const colors = {
-    success: 'border-tar bg-sign/95 text-tar',
-    error: 'border-tar bg-tar/95 text-white',
-    info: 'border-ink/20 bg-card/95 text-ink'
+    success: 'border-tar bg-sign text-tar',
+    error: 'border-tar bg-cone text-[#FAF8F3]',
+    info: 'border-tar bg-card text-ink'
   };
 
   // Auto-dismiss after 4 seconds
@@ -17,12 +17,12 @@
 </script>
 
 <div
-  class="fixed bottom-6 right-6 z-[100] max-w-sm rounded-lg border-2 p-4 shadow-2xl backdrop-blur-xl {colors[type]}"
+  class="fixed bottom-6 right-6 z-[100] max-w-sm border-[1.5px] p-4 shadow-[4px_4px_0_rgb(var(--tar))] {colors[type]}"
   in:fly={{ y: 50, duration: 300 }}
   out:fade={{ duration: 200 }}
 >
   <div class="flex items-start gap-3">
-    <p class="flex-1 text-sm font-medium">{message}</p>
+    <p class="flex-1 text-sm font-bold">{message}</p>
     <button
       on:click={onClose}
       aria-label="Dismiss notification"

@@ -2,7 +2,7 @@
   import { X, ZoomIn, ZoomOut, RotateCcw, Maximize, Minimize, Share2, MapPin, CalendarDays } from 'lucide-svelte';
   import UpvoteButton from './UpvoteButton.svelte';
   import DepthMeter from './DepthMeter.svelte';
-  import { getSizeFromSeverity, getDisplayLocation, fullLocation, formatDate, formatHits, playPopSound, shareUrl, daysOnDisplay, type Report } from '$lib/stores';
+  import { getSizeFromSeverity, getDisplayLocation, fullLocation, formatDate, formatHits, playPopSound, shareUrl, daysOnDisplay, badgeText, type Report } from '$lib/stores';
   import Plaque from './Plaque.svelte';
   import { spring } from 'svelte/motion';
   import { fade, scale } from 'svelte/transition';
@@ -24,7 +24,7 @@
   $: if (typeof window !== 'undefined') origin = window.location.origin;
   $: link = shareUrl(origin, data.id);
 
-  const controlClass = 'flex h-10 w-10 items-center justify-center rounded-md text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign';
+  const controlClass = 'flex h-10 w-10 items-center justify-center text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign';
 
   // Progressive image loading: start with 800px, load full-res on zoom
   let loadFullRes = false;
@@ -201,7 +201,7 @@
   <div
     class="flex w-full flex-col overflow-hidden bg-card text-ink {fullScreen
       ? 'h-full'
-      : 'max-h-[94vh] max-w-lg overflow-y-auto rounded-t-none shadow-[0_32px_64px_-16px_rgb(0_0_0/0.45)] ring-1 ring-ink/5 sm:rounded-lg md:h-[min(42rem,92vh)] md:max-w-5xl md:flex-row md:overflow-hidden'}"
+      : 'max-h-[94vh] max-w-lg overflow-y-auto border-[1.5px] border-tar shadow-[6px_6px_0_rgb(var(--tar))] dark:border-white/20 md:h-[min(42rem,92vh)] md:max-w-5xl md:flex-row md:overflow-hidden'}"
     role="dialog"
     aria-modal="true"
     aria-label="Pothole at {getDisplayLocation(data.location)}"
@@ -210,7 +210,7 @@
     <!-- Image viewer -->
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div
-      class="relative overflow-hidden bg-tar {$zoom > 1 ? 'touch-none' : ''} {isDragging ? 'cursor-grabbing' : $zoom > 1 ? 'cursor-grab' : 'cursor-zoom-in'}
+      class="relative overflow-hidden bg-tar md:border-r-[1.5px] md:border-tar {$zoom > 1 ? 'touch-none' : ''} {isDragging ? 'cursor-grabbing' : $zoom > 1 ? 'cursor-grab' : 'cursor-zoom-in'}
         {fullScreen ? 'min-h-0 flex-1' : 'aspect-[4/3] flex-shrink-0 md:aspect-auto md:min-w-0 md:flex-1'}"
       on:mousemove={handleMouseMove}
       on:mouseup={handleMouseUp}
@@ -240,7 +240,7 @@
         />
       </div>
 
-      <div class="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-0.5 rounded-md bg-black/55 p-1 ring-1 ring-white/10 backdrop-blur-md">
+      <div class="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-0.5 border border-sign/60 bg-road/90 p-1">
         <button type="button" on:click={() => handleZoom(0.5)} class={controlClass} aria-label="Zoom in" title="Zoom in"><ZoomIn size={18} /></button>
         <button type="button" on:click={() => handleZoom(-0.5)} class={controlClass} aria-label="Zoom out" title="Zoom out"><ZoomOut size={18} /></button>
         <button type="button" on:click={resetZoom} class={controlClass} aria-label="Reset zoom" title="Reset zoom"><RotateCcw size={18} /></button>
@@ -257,7 +257,7 @@
       <button
         type="button"
         on:click={fullScreen ? toggleFullScreen : onClose}
-        class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-md bg-black/55 text-white ring-1 ring-white/10 backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign {fullScreen ? '' : 'md:hidden'}"
+        class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center border border-sign/60 bg-road/90 text-white transition-colors hover:bg-sign hover:text-tar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign {fullScreen ? '' : 'md:hidden'}"
         aria-label={fullScreen ? 'Exit full screen' : 'Close'}
       >
         <X size={18} />
@@ -268,9 +268,10 @@
       <div class="flex flex-col p-6 md:w-[22rem] md:flex-shrink-0 md:overflow-y-auto md:p-7" style="padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
-            <h2 class="break-words text-[1.75rem] font-extrabold leading-tight tracking-[-0.025em]">{getDisplayLocation(data.location)}</h2>
+            <p class="mb-2 inline-block px-2 py-0.5 font-mono text-xs font-bold uppercase tracking-wider" style="background:{sizeInfo.color};color:{badgeText(sizeInfo.color)}">LVL 0{sizeInfo.level} · {sizeInfo.name}</p>
+            <h2 class="break-words text-[1.75rem] leading-[1.02]">{getDisplayLocation(data.location)}</h2>
             {#if fullAddress}
-              <p class="mt-1.5 flex gap-1.5 text-sm leading-snug text-ink-3">
+              <p class="mt-2 flex gap-1.5 text-sm leading-snug text-ink-3">
                 <MapPin size={15} class="mt-0.5 flex-shrink-0" aria-hidden="true" />
                 <span class="break-words">{fullAddress}</span>
               </p>
@@ -280,25 +281,25 @@
             type="button"
             on:click={onClose}
             aria-label="Close"
-            class="hidden h-10 w-10 flex-shrink-0 items-center justify-center rounded-md bg-raised text-ink-2 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign md:flex"
+            class="tactile-btn hidden h-10 w-10 flex-shrink-0 items-center justify-center bg-card text-ink hover:bg-sign hover:text-tar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign md:flex"
           >
             <X size={18} />
           </button>
         </div>
 
-        <dl class="mt-6 grid grid-cols-2 gap-2">
-          <div class="rounded-lg bg-raised/60 p-4 ring-1 ring-ink/5">
-            <dt class="text-[13px] text-ink-3">Severity</dt>
+        <dl class="mt-6 grid grid-cols-2 divide-x-[1.5px] divide-tar border-[1.5px] border-tar dark:divide-white/20 dark:border-white/20">
+          <div class="p-4">
+            <dt class="font-mono text-xs font-bold uppercase tracking-wider text-ink-3">Depth</dt>
             <dd class="mt-2.5">
               <span class="flex items-end gap-2.5">
                 <DepthMeter level={sizeInfo.level} size="lg" />
               </span>
               <span class="mt-2 block font-semibold">{sizeInfo.name}</span>
-              <span class="block text-[13px] text-ink-3">{sizeInfo.label}</span>
+              <span class="block font-mono text-xs uppercase text-ink-3">{sizeInfo.label} · {sizeInfo.depth}</span>
             </dd>
           </div>
-          <div class="rounded-lg bg-raised/60 p-4 ring-1 ring-ink/5">
-            <dt class="text-[13px] text-ink-3">Reported</dt>
+          <div class="p-4">
+            <dt class="font-mono text-xs font-bold uppercase tracking-wider text-ink-3">Reported</dt>
             <dd class="mt-2.5 flex h-[calc(100%-1.75rem)] flex-col justify-end">
               <CalendarDays size={22} strokeWidth={1.75} class="text-ink-3" aria-hidden="true" />
               <span class="mt-2 block font-semibold">{formatDate(data.created_at)}</span>
@@ -306,7 +307,7 @@
           </div>
         </dl>
 
-        <div class="mt-2">
+        <div class="mt-3 border-[1.5px] border-tar dark:border-white/20">
           <Plaque
             code="Exhibit Nº {data.id}"
             lines={[
@@ -317,13 +318,13 @@
           />
         </div>
 
-        <figure class="mt-2 rounded-lg bg-sign/10 p-4">
-          <figcaption class="text-[13px] font-semibold text-sign-ink">The verdict</figcaption>
-          <p class="mt-1 text-[15px] leading-relaxed text-ink">{sizeInfo.note}</p>
+        <figure class="mt-3 border-l-4 border-sign bg-sign/10 px-4 py-3">
+          <figcaption class="font-mono text-xs font-bold uppercase tracking-wider text-sign-ink">The verdict</figcaption>
+          <p class="mt-1 font-serif text-xl italic leading-snug text-ink">“{sizeInfo.note}”</p>
         </figure>
 
         <div class="mt-6 md:mt-auto md:pt-6">
-          <p class="mb-3 text-center text-sm text-ink-2 tabular-nums">{formatHits(data.votes)}</p>
+          <p class="mb-3 text-center font-mono text-xs font-bold uppercase tracking-wider tabular text-ink-3">{formatHits(data.votes)}</p>
           <div class="flex gap-2">
             <div class="min-w-0 flex-1">
               <UpvoteButton {onVote} {voted} votes={data.votes} {soundEnabled} />
@@ -331,7 +332,7 @@
             <button
               type="button"
               on:click={handleShare}
-              class="flex h-12 flex-shrink-0 items-center justify-center gap-2 rounded-md px-5 text-sm font-semibold ring-1 ring-ink/10 transition-colors hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+              class="tactile-btn flex h-11 flex-shrink-0 items-center justify-center gap-2 bg-card px-5 text-sm font-bold text-ink hover:bg-interstate hover:text-[#FAF8F3]"
             >
               <Share2 size={16} aria-hidden="true" />
               <span aria-live="polite">{shareStatus || 'Share'}</span>

@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   daysOnDisplay, oldestOpenDays, countSince, pickAwards, formatAge, formatHits, imageAt, getSizeFromSeverity, SIZES, getDisplayLocation, fullLocation,
-  coordsOf, geocodeQuery, geocodeFallbacks, stateOf, rankStates, countByState, stateShade, SHADE_LEVELS, loadVotedIds, getVoterId, VOTER_ID_PATTERN, shareUrl,
-  formatDate, prefersReducedMotion, type Report
+  coordsOf, geocodeQuery, geocodeFallbacks, stateOf, rankStates, countByState, stateShade, SHADE_LEVELS, countByLevel, pickJoltLine, JOLT_LINES, loadVotedIds, getVoterId, VOTER_ID_PATTERN, shareUrl,
+  formatDate, prefersReducedMotion, contrast, badgeText, type Report
 } from './stores';
 
 const NOW = new Date('2026-11-30T12:00:00Z');
@@ -523,5 +523,83 @@ describe('stateShade', () => {
 
   it('never goes above the top level', () => {
     expect(stateShade(50, 10)).toBe(SHADE_LEVELS);
+  });
+});
+
+describe('SIZES depth facts', () => {
+  it('gives every level a depth, survival odds and a test-drive result', () => {
+    for (const s of SIZES) {
+      expect(s.depth.length).toBeGreaterThan(0);
+      expect(s.drive.length).toBeGreaterThan(0);
+      expect(s.survival).toBeGreaterThanOrEqual(0);
+      expect(s.survival).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it('makes deeper levels worse for the car, from 99% down to 0%', () => {
+    expect(SIZES[0].survival).toBe(99);
+    expect(SIZES[7].survival).toBe(0);
+    for (let i = 1; i < SIZES.length; i++) expect(SIZES[i].survival).toBeLessThan(SIZES[i - 1].survival);
+  });
+});
+
+describe('contrast', () => {
+  it('is 21 for black on white and 1 for a colour on itself', () => {
+    expect(contrast('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
+    expect(contrast('#F4C400', '#F4C400')).toBeCloseTo(1, 5);
+  });
+
+  it('gives the same answer in either order', () => {
+    expect(contrast('#161615', '#E84A1A')).toBeCloseTo(contrast('#E84A1A', '#161615'), 10);
+  });
+});
+
+describe('badgeText', () => {
+  it('puts ink on light badges and bone on dark ones', () => {
+    expect(badgeText('#F4C400')).toBe('#161615');
+    expect(badgeText('#7C3AED')).toBe('#FAF8F3');
+  });
+
+  it('handles the extremes', () => {
+    expect(badgeText('#FFFFFF')).toBe('#161615');
+    expect(badgeText('#000000')).toBe('#FAF8F3');
+  });
+
+  it('gives every level a badge colour whose label reads at a contrast of at least 4', () => {
+    for (const s of SIZES) {
+      expect(s.color).toMatch(/^#[0-9A-F]{6}$/);
+      expect(contrast(s.color, badgeText(s.color))).toBeGreaterThanOrEqual(4);
+    }
+  });
+});
+
+describe('countByLevel', () => {
+  it('counts reports at each of the 8 levels', () => {
+    const counts = countByLevel([report({ severity: 1 }), report({ severity: 8 }), report({ severity: '8' as any }), report({ severity: 4 })]);
+    expect(counts).toEqual({ 1: 1, 2: 0, 3: 0, 4: 1, 5: 0, 6: 0, 7: 0, 8: 2 });
+  });
+
+  it('counts unknown levels as level 1, like the cards do', () => {
+    expect(countByLevel([report({ severity: 99 }), report({ severity: NaN })])[1]).toBe(2);
+  });
+
+  it('has every level at 0 for no reports', () => {
+    expect(Object.values(countByLevel([]))).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+});
+
+describe('pickJoltLine', () => {
+  it('picks lines across the whole list', () => {
+    expect(pickJoltLine(() => 0)).toBe(JOLT_LINES[0]);
+    expect(pickJoltLine(() => 0.999999)).toBe(JOLT_LINES[JOLT_LINES.length - 1]);
+  });
+
+  it('stays in the list for out-of-range random values', () => {
+    expect(pickJoltLine(() => 1)).toBe(JOLT_LINES[JOLT_LINES.length - 1]);
+    expect(pickJoltLine(() => -0.5)).toBe(JOLT_LINES[0]);
+  });
+
+  it('returns a line by default', () => {
+    expect(JOLT_LINES).toContain(pickJoltLine());
   });
 });

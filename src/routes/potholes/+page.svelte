@@ -186,28 +186,28 @@
   <title>All potholes · MarkMyPothole</title>
 </svelte:head>
 
-<div class="flex min-h-screen flex-col road-page bg-gallery text-ink">
+<div class="flex min-h-screen flex-col bg-gallery text-ink">
   <SiteHeader />
 
   <main class="flex-1">
     <!-- Page intro -->
-    <div class="mx-auto w-full max-w-6xl px-5 pt-12 sm:px-8 sm:pt-16">
-      <p class="text-xs font-bold uppercase tracking-[0.28em] text-sign-ink">The register</p>
-      <h1 class="mt-2 text-4xl font-black tracking-[-0.025em] sm:text-5xl">All potholes</h1>
-      <p class="mt-3 max-w-md text-ink-2">Every pothole reported so far. Scroll to keep going.</p>
+    <div class="mx-auto w-full max-w-[1440px] px-5 pt-12 sm:px-8 sm:pt-16">
+      <p class="eyebrow text-interstate dark:text-[#5FBF8F]">The register</p>
+      <h1 class="mt-2 text-4xl leading-[0.95] sm:text-5xl">All potholes</h1>
+      <p class="mt-3 max-w-md font-serif text-xl italic text-ink-2 sm:text-2xl">Every pothole reported so far. Scroll to keep going.</p>
     </div>
 
     <!-- Sticky toolbar under the header -->
-    <div class="sticky top-16 z-20 mt-8 border-b-2 border-ink/15 bg-gallery/90 backdrop-blur">
-      <div class="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-2 px-5 sm:px-8">
+    <div class="sticky top-[60px] z-20 mt-8 border-y-[1.5px] border-tar bg-gallery/95 backdrop-blur dark:border-white/20">
+      <div class="mx-auto flex h-14 w-full max-w-[1440px] items-center justify-between gap-2 px-5 sm:px-8">
         <div class="flex items-center gap-2">
-          <label for="register-sort" class="text-sm font-semibold text-ink-2">Sort by</label>
+          <label for="register-sort" class="font-mono text-xs font-bold uppercase tracking-wider text-ink-3">Sort by</label>
           <span class="relative inline-flex">
             <select
               id="register-sort"
               value={sortBy}
               on:change={e => handleSortChange(e.currentTarget.value)}
-              class="h-9 appearance-none rounded-md border-2 border-ink/15 bg-card pl-3 pr-8 text-sm font-semibold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+              class="h-9 appearance-none border-[1.5px] border-tar bg-card pl-3 pr-8 text-sm font-bold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign dark:border-white/20"
             >
               {#each sortOptions as option (option.value)}
                 <option value={option.value}>{option.label}</option>
@@ -216,13 +216,13 @@
             <ChevronDown size={16} aria-hidden="true" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-2" />
           </span>
         </div>
-        <p class="text-[13px] tabular-nums text-ink-3">Showing {items.length}</p>
+        <p class="font-mono text-xs font-bold uppercase tabular text-ink-3">Showing {items.length}</p>
       </div>
     </div>
 
     <!-- The register -->
-    <div class="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8">
-      <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="mx-auto w-full max-w-[1440px] px-5 py-10 sm:px-8">
+      <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {#each items as p (p.id)}
           <ReportCard
             data={p}
@@ -234,7 +234,7 @@
         {/each}
         {#if loadingMore}
           {#each Array(3) as _}
-            <div class="overflow-hidden rounded-lg border-2 border-ink/15 bg-card dark:border-white/10" aria-hidden="true">
+            <div class="overflow-hidden border-[1.5px] border-ink/20 bg-card" aria-hidden="true">
               <div class="skeleton-photo shimmer aspect-[4/3]"></div>
             </div>
           {/each}
@@ -246,17 +246,17 @@
 
       {#if loadError}
         <div class="mt-12 text-center">
-          <p class="text-2xl font-extrabold tracking-[-0.02em]">Couldn't load more.</p>
+          <p class="font-display text-2xl">Couldn't load more.</p>
           <button
             type="button"
             on:click={retry}
-            class="mt-6 inline-flex h-11 items-center gap-2 rounded-md border-2 border-ink bg-card px-5 text-sm font-bold text-ink shadow-[4px_4px_0_rgb(var(--ink))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+            class="tactile-btn mt-6 inline-flex h-11 items-center gap-2 bg-card px-5 text-sm font-bold text-ink hover:bg-sign hover:text-tar"
           >
             Try again
           </button>
         </div>
       {:else if endReached}
-        <p class="mt-12 text-center text-[13px] text-ink-3">That's every pothole. For now.</p>
+        <p class="mt-12 text-center font-mono text-xs font-bold uppercase tracking-wider text-ink-3">That's every pothole. For now.</p>
       {/if}
 
       <!-- Watched for infinite scroll -->

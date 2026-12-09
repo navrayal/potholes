@@ -14,16 +14,41 @@ type ReportLocation = Report['location'] | null | undefined;
 // Severity configuration
 // note: the joke line shown with each pothole
 // label: the plain depth word; name: the pothole's nickname at that depth
+// depth: how deep that roughly is; survival: the (made up) odds a car drives out fine, in %;
+// drive: what happens on the depth scale's test drive; color: the level's badge colour
 export const SIZES = [
-  { level: 1, label: 'Mild', name: 'Coffee Spiller', note: 'An early, modest work. Rattles teeth, spares tyres.' },
-  { level: 2, label: 'Moderate', name: 'Ankle Breaker', note: 'A favourite among commuters and their spines.' },
-  { level: 3, label: 'Serious', name: 'Spine Adjuster', note: 'Best experienced at speed, and only once.' },
-  { level: 4, label: 'Severe', name: 'Rim Reaper', note: 'Has ended the careers of several hubcaps.' },
-  { level: 5, label: 'Critical', name: 'Suspension Assassin', note: 'Visitors are advised to approach on foot.' },
-  { level: 6, label: 'Extreme', name: 'Swimming Pool', note: 'Fills up every monsoon. Swimming lessons included.' },
-  { level: 7, label: 'Catastrophic', name: 'Pedestrian Abyss', note: 'Large enough to deserve its own PIN code.' },
-  { level: 8, label: 'Apocalyptic', name: 'Black Hole', note: 'Scientists are still looking for the bottom.' }
+  { level: 1, color: '#F4C400', label: 'Mild', name: 'Coffee Spiller', note: 'An early, modest work. Rattles teeth, spares tyres.', depth: '2 to 5 cm', survival: 99, drive: 'Made it. Your coffee did not.' },
+  { level: 2, color: '#E8A510', label: 'Moderate', name: 'Ankle Breaker', note: 'A favourite among commuters and their spines.', depth: '5 to 10 cm', survival: 95, drive: 'A thud, a wobble, mild regret.' },
+  { level: 3, color: '#E87B1A', label: 'Serious', name: 'Spine Adjuster', note: 'Best experienced at speed, and only once.', depth: '10 to 15 cm', survival: 85, drive: 'Every passenger is now 2 cm shorter.' },
+  { level: 4, color: '#E84A1A', label: 'Severe', name: 'Rim Reaper', note: 'Has ended the careers of several hubcaps.', depth: '15 to 20 cm', survival: 60, drive: 'Made it. One hubcap stayed behind.' },
+  { level: 5, color: '#C92A18', label: 'Critical', name: 'Suspension Assassin', note: 'Visitors are advised to approach on foot.', depth: '20 to 30 cm', survival: 35, drive: 'The springs have filed for retirement.' },
+  { level: 6, color: '#2B6E82', label: 'Extreme', name: 'Swimming Pool', note: 'Fills up every monsoon. Swimming lessons included.', depth: '30 to 45 cm', survival: 20, drive: 'Splash. The duck is unharmed.' },
+  { level: 7, color: '#7D3A24', label: 'Catastrophic', name: 'Pedestrian Abyss', note: 'Large enough to deserve its own PIN code.', depth: '45 to 75 cm', survival: 5, drive: 'Stuck. Call a crane, and a priest.' },
+  { level: 8, color: '#7C3AED', label: 'Apocalyptic', name: 'Black Hole', note: 'Scientists are still looking for the bottom.', depth: 'Unknown', survival: 0, drive: 'Car not found. Search called off.' }
 ];
+
+const INK = '#161615';
+const BONE = '#FAF8F3';
+
+// Relative brightness of a #RRGGBB colour, 0 (black) to 1 (white), as WCAG measures it
+function luminance(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map(i => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+// Contrast between two #RRGGBB colours, 1 to 21
+export function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+// Text colour for a label on a level's badge: ink or bone, whichever reads better
+export function badgeText(color: string): string {
+  return contrast(color, INK) >= contrast(color, BONE) ? INK : BONE;
+}
 
 // Whole days since the report, or null for a missing or invalid date
 export function daysOnDisplay(dateStr: string, now: Date = new Date()): number | null {
@@ -74,6 +99,22 @@ export function formatAge(dateStr: string, now: Date = new Date()): string {
 
 export function getSizeFromSeverity(sev: number) {
   return SIZES.find(s => s.level === Number(sev)) || SIZES[0];
+}
+
+// Number of reports at each depth level, 1 to 8; unknown levels count as level 1, like getSizeFromSeverity
+export function countByLevel(list: Report[]): Record<number, number> {
+  const counts: Record<number, number> = Object.fromEntries(SIZES.map(s => [s.level, 0]));
+  for (const r of list) counts[getSizeFromSeverity(r.severity).level] += 1;
+  return counts;
+}
+
+// What pops up over the vote button when someone hits a pothole
+export const JOLT_LINES = ['THUD.', 'OOF.', 'Ouch. Logged.', 'Spine adjusted.', 'Rim check!', 'Suspension noted.'];
+
+// A line from JOLT_LINES; random by default, `random` is for tests
+export function pickJoltLine(random: () => number = Math.random): string {
+  const i = Math.floor(random() * JOLT_LINES.length);
+  return JOLT_LINES[Math.min(Math.max(i, 0), JOLT_LINES.length - 1)];
 }
 
 // The first letter of a part in upper case, leaving the rest as typed; a part

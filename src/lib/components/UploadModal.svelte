@@ -384,7 +384,7 @@
 
 <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4" transition:fade={{ duration: 150 }}>
   <div
-    class="max-h-[94vh] w-full max-w-xl overflow-y-auto rounded-t-none bg-card text-ink shadow-[0_32px_64px_-16px_rgb(0_0_0/0.4)] ring-1 ring-ink/5 sm:rounded-lg"
+    class="max-h-[94vh] w-full max-w-xl overflow-y-auto border-[1.5px] border-tar bg-card text-ink shadow-[6px_6px_0_rgb(var(--tar))] dark:border-white/20"
     style="padding-bottom: env(safe-area-inset-bottom);"
     role="dialog"
     aria-modal="true"
@@ -398,7 +398,8 @@
 
     <div class="flex items-start justify-between gap-4 px-6 pb-2 pt-4 sm:px-8 sm:pt-7">
       <div>
-        <h2 id="upload-title" class="text-[1.75rem] font-extrabold leading-tight tracking-[-0.025em]">Report a pothole</h2>
+        <p class="eyebrow text-interstate dark:text-[#5FBF8F]">Upload studio</p>
+        <h2 id="upload-title" class="mt-1 text-[1.75rem] leading-[1.02]">Report a pothole</h2>
         <p class="mt-1 text-sm text-ink-2">Three quick steps. It takes under a minute.</p>
       </div>
       <button
@@ -406,7 +407,7 @@
         use:focusOnOpen
         on:click={onClose}
         aria-label="Close"
-        class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md bg-raised text-ink-2 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+        class="tactile-btn flex h-10 w-10 flex-shrink-0 items-center justify-center bg-card text-ink hover:bg-sign hover:text-tar"
       >
         <X size={18} aria-hidden="true" />
       </button>
@@ -414,25 +415,25 @@
 
     {#if uploadSuccess}
       <div class="flex flex-col items-center px-6 pb-14 pt-10 text-center" role="status">
-        <span class="flex h-20 w-20 items-center justify-center rounded-md bg-sign text-tar">
+        <span class="flex h-20 w-20 items-center justify-center border-[1.5px] border-tar bg-sign text-tar shadow-[3px_3px_0_rgb(var(--tar))]">
           <Check size={40} strokeWidth={2.5} aria-hidden="true" />
         </span>
-        <h3 class="mt-5 text-2xl font-extrabold tracking-[-0.02em]">Report sent</h3>
+        <h3 class="mt-5 font-display text-2xl">Report sent</h3>
         <p class="mt-2 max-w-xs text-ink-2">It's on the board now. Thanks for keeping the roads honest.</p>
       </div>
     {:else}
       <div class="space-y-7 px-6 pb-6 pt-4 sm:px-8 sm:pb-8">
         <!-- 1. Photo -->
         <section>
-          <h3 class="mb-3 flex items-center gap-2.5 text-[15px] font-semibold">
-            <span class="flex h-6 w-6 items-center justify-center rounded text-sm font-bold {isPothole ? 'bg-sign text-tar' : 'bg-ink text-gallery'}">
+          <h3 class="mb-3 flex items-center gap-2.5 font-mono text-xs font-bold uppercase tracking-wider">
+            <span class="flex h-6 w-6 items-center justify-center border-[1.5px] border-tar font-mono text-xs font-bold {isPothole ? 'bg-sign text-tar' : 'bg-ink text-gallery'}">
               {#if isPothole}<Check size={14} strokeWidth={3} aria-hidden="true" />{:else}1{/if}
             </span>
             Add a photo
           </h3>
           <label
             class="group relative flex aspect-[16/10] flex-col sm:aspect-[2/1] items-center justify-center overflow-hidden rounded-lg focus-within:ring-2 focus-within:ring-sign
-              {preview ? 'bg-black' : 'border-2 border-dashed border-ink/15 bg-raised/60 transition-colors hover:border-sign/60 hover:bg-sign/5'}
+              {preview ? 'border-[1.5px] border-tar bg-black' : 'border-[1.5px] border-dashed border-ink/40 bg-gallery transition-colors hover:border-tar hover:bg-sign/10'}
               {scanning || uploading ? 'cursor-wait' : 'cursor-pointer'}"
           >
             {#if preview}
@@ -479,8 +480,8 @@
 
         <!-- 2. Location -->
         <section>
-          <h3 class="mb-3 flex items-center gap-2.5 text-[15px] font-semibold">
-            <span class="flex h-6 w-6 items-center justify-center rounded text-sm font-bold {location ? 'bg-sign text-tar' : 'bg-ink text-gallery'}">
+          <h3 class="mb-3 flex items-center gap-2.5 font-mono text-xs font-bold uppercase tracking-wider">
+            <span class="flex h-6 w-6 items-center justify-center border-[1.5px] border-tar font-mono text-xs font-bold {location ? 'bg-sign text-tar' : 'bg-ink text-gallery'}">
               {#if location}<Check size={14} strokeWidth={3} aria-hidden="true" />{:else}2{/if}
             </span>
             <label for="location-input">Where is it?</label>
@@ -500,10 +501,10 @@
                 role="combobox"
                 aria-expanded={showSuggestions}
                 aria-controls="location-suggestions"
-                class="h-12 w-full rounded-md border-0 bg-raised/60 pl-10 pr-3 text-base text-ink outline-none ring-1 ring-ink/10 transition-shadow placeholder:text-ink-3 focus:bg-card focus:ring-2 focus:ring-sign sm:text-sm"
+                class="h-12 w-full border-[1.5px] border-tar bg-gallery pl-10 pr-3 text-base text-ink outline-none transition-shadow placeholder:text-ink-3 focus:bg-card focus:shadow-[3px_3px_0_rgb(var(--tar))] dark:border-white/20 sm:text-sm"
               />
               {#if showSuggestions}
-                <ul id="location-suggestions" role="listbox" aria-label="Location suggestions" class="absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden rounded-md border-2 border-ink bg-card shadow-[4px_4px_0_rgb(17_17_17/0.2)]">
+                <ul id="location-suggestions" role="listbox" aria-label="Location suggestions" class="absolute left-0 right-0 top-full z-10 mt-1 overflow-hidden border-[1.5px] border-tar bg-card shadow-[3px_3px_0_rgb(var(--tar))]">
                   {#each suggestions as s (s.label + s.lat)}
                     <li role="option" aria-selected="false">
                       <button
@@ -524,7 +525,7 @@
               type="button"
               on:click={detectLocation}
               disabled={isLocating}
-              class="flex h-12 flex-shrink-0 items-center gap-2 rounded-md bg-raised px-4 text-sm font-semibold text-ink transition-colors hover:bg-ink hover:text-gallery disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
+              class="tactile-btn flex h-12 flex-shrink-0 items-center gap-2 bg-card px-4 text-sm font-bold text-ink hover:bg-ink hover:text-gallery disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign"
             >
               {#if isLocating}
                 <Loader2 size={16} class="animate-spin" aria-hidden="true" />
@@ -542,8 +543,8 @@
 
         <!-- 3. Severity -->
         <section>
-          <h3 id="severity-heading" class="mb-3 flex items-center gap-2.5 text-[15px] font-semibold">
-            <span class="flex h-6 w-6 items-center justify-center rounded text-sm font-bold {severity ? 'bg-sign text-tar' : 'bg-ink text-gallery'}">
+          <h3 id="severity-heading" class="mb-3 flex items-center gap-2.5 font-mono text-xs font-bold uppercase tracking-wider">
+            <span class="flex h-6 w-6 items-center justify-center border-[1.5px] border-tar font-mono text-xs font-bold {severity ? 'bg-sign text-tar' : 'bg-ink text-gallery'}">
               {#if severity}<Check size={14} strokeWidth={3} aria-hidden="true" />{:else}3{/if}
             </span>
             How deep does it go?
@@ -554,21 +555,21 @@
                 type="button"
                 on:click={() => severity = s.level}
                 aria-pressed={severity === s.level}
-                class="flex flex-col items-start gap-2 rounded-md px-3 py-2.5 text-left text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign
+                class="flex flex-col items-start gap-2 border-[1.5px] px-3 py-2.5 text-left text-[13px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign
                   {severity === s.level
-                    ? 'bg-sign/10 text-ink ring-2 ring-sign'
-                    : 'bg-raised/60 text-ink-2 ring-1 ring-ink/5 hover:bg-raised hover:text-ink'}"
+                    ? 'border-tar bg-tar text-sign shadow-[3px_3px_0_rgb(var(--sign))]'
+                    : 'border-ink/20 bg-gallery text-ink-2 hover:border-tar hover:text-ink'}"
               >
                 <DepthMeter level={s.level} />
                 <span>
                   <span class="block">{s.name}</span>
-                  <span class="block font-normal text-ink-3">{s.label}</span>
+                  <span class="block font-mono text-xs font-normal uppercase opacity-70">{s.label}</span>
                 </span>
               </button>
             {/each}
           </div>
           {#if selectedSize}
-            <p class="mt-3 text-sm text-ink-2" aria-live="polite">{selectedSize.note}</p>
+            <p class="mt-3 font-serif text-lg italic text-ink-2" aria-live="polite">{selectedSize.note}</p>
           {/if}
         </section>
 
@@ -577,7 +578,7 @@
             type="button"
             on:click={handleUpload}
             disabled={uploading || scanning || !file || !location || !isPothole || !severity}
-            class="flex h-[52px] w-full items-center justify-center gap-2 rounded-md bg-ink font-semibold text-gallery transition-colors hover:bg-ink/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed disabled:bg-raised disabled:text-ink-3"
+            class="tactile-btn flex h-[52px] w-full items-center justify-center gap-2 bg-tar font-display text-lg text-sign hover:bg-sign hover:text-tar disabled:cursor-not-allowed disabled:border-ink/20 disabled:bg-raised disabled:text-ink-3 disabled:shadow-none"
           >
             {#if uploading}
               <Loader2 size={18} class="animate-spin" aria-hidden="true" />

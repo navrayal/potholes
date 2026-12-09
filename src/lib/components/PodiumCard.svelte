@@ -23,8 +23,8 @@
       : `${data.votes.toLocaleString('en-IN')} ${data.votes === 1 ? 'hit' : 'hits'}`;
 </script>
 
-<article class="group relative flex flex-col overflow-hidden rounded-lg border-4 border-sign bg-card text-ink transition-transform duration-200 hover:-translate-y-1">
-  <div class="aspect-[16/10] w-full overflow-hidden">
+<article class="tactile-card group relative flex flex-col overflow-hidden text-ink">
+  <div class="aspect-[16/10] w-full overflow-hidden border-b-[1.5px] border-tar">
     <div class="h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.04]">
       <ExhibitPhoto src={imageAt(data.image_url, 640, 400)} aspect="h-full w-full" />
     </div>
@@ -35,8 +35,8 @@
       <svelte:component this={award.icon} size={14} strokeWidth={2.5} aria-hidden="true" />
       {award.title}
     </span>
-    <p class="font-display text-5xl font-black uppercase leading-none">{figure}</p>
-    <h3 class="min-w-0 truncate text-xl font-extrabold">
+    <p class="font-display text-4xl leading-none">{figure}</p>
+    <h3 class="min-w-0 truncate text-lg font-extrabold">
       <button
         type="button"
         on:click={() => onSelect(data)}
@@ -45,6 +45,6 @@
         {getDisplayLocation(data.location)}
       </button>
     </h3>
-    <p class="italic text-[15px] text-ink-2">{getSizeFromSeverity(data.severity).note}</p>
+    <p class="font-serif text-lg italic leading-snug text-ink-2">{getSizeFromSeverity(data.severity).note}</p>
   </div>
 </article>

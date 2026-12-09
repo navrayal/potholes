@@ -17,14 +17,32 @@ export default {
         sign: { DEFAULT: themed('sign'), light: themed('sign-light'), ink: themed('sign-ink') },
         // Road colours stay the same in both themes (see app.css)
         tar: themed('tar'),
+        // Card and button outlines: ink on concrete, light on night asphalt
+        edge: themed('edge'),
         road: { DEFAULT: themed('road'), raised: themed('road-raised'), line: themed('road-line') },
-        chalk: themed('chalk')
+        chalk: themed('chalk'),
+        // Accents from the street-zine palette, the same in both themes
+        cone: themed('cone'),
+        interstate: themed('interstate'),
+        void: themed('void')
       },
       fontFamily: {
-        // The families themselves live in app.css (--font-body, --font-display)
+        // The families themselves live in app.css (--font-body, --font-display, ...)
         sans: ['var(--font-body)'],
         display: ['var(--font-display)'],
-        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace']
+        serif: ['var(--font-serif)'],
+        mono: ['var(--font-mono)']
+      },
+      // Square corners everywhere, like cut card stock; only circles stay round
+      borderRadius: {
+        none: '0',
+        sm: '0',
+        DEFAULT: '0',
+        md: '0',
+        lg: '0',
+        xl: '0',
+        '2xl': '0',
+        '3xl': '0'
       }
     }
   },

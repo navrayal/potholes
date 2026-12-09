@@ -5,7 +5,7 @@
   import { reveal } from '$lib/actions/reveal';
   import { prefersReducedMotion } from '$lib/stores';
 
-  // Four matching asphalt cards: label and a small warning sign on top, one big value, one line under it
+  // Four matching cards: a mono label and a small ink badge on top, one big value, one line under it
   export let oldestOpen: number | null = null;
   export let newThisWeek = 0;
   export let deepest = '';
@@ -48,7 +48,7 @@
 </script>
 
 <section
-  class="mx-auto w-full max-w-6xl px-5 py-14 sm:px-8"
+  class="mx-auto w-full max-w-[1440px] px-5 py-14 sm:px-8"
   aria-label="Site statistics"
   use:reveal={{ onVisible: onReveal }}
 >
@@ -60,32 +60,31 @@
       { label: 'Deepest so far', icon: ArrowDownToLine },
       { label: 'Bumpiest state', icon: MapPin }
     ] as card, i}
-      <div class="road-board flex flex-col p-4 [container-type:inline-size] sm:p-5">
+      <div class="tactile-card flex flex-col p-4 [container-type:inline-size] sm:p-5">
         <div class="flex items-start justify-between gap-2 sm:gap-3">
-          <p class="text-sm font-bold sm:text-base">{card.label}</p>
-          <!-- Small warning-sign badge, the same on every card -->
-          <span class="relative hidden h-9 w-9 flex-none items-center justify-center min-[400px]:flex" aria-hidden="true">
-            <span class="sign-diamond absolute h-[26px] w-[26px] rounded-[3px]"></span>
-            <svelte:component this={card.icon} size={14} strokeWidth={2.5} class="relative text-tar" />
+          <p class="font-mono text-xs font-bold uppercase tracking-wider text-ink-3">{card.label}</p>
+          <!-- Small ink badge, the same on every card -->
+          <span class="hidden h-7 w-7 flex-none items-center justify-center border-[1.5px] border-tar bg-tar text-sign min-[400px]:flex" aria-hidden="true">
+            <svelte:component this={card.icon} size={14} strokeWidth={2.5} />
           </span>
         </div>
 
         <div class="mt-3 flex min-h-[2.5rem] items-end sm:mt-4 sm:min-h-[3.25rem]">
           {#if i === 0}
-            <p class="whitespace-nowrap font-display text-[2.5rem] font-black sm:text-[3.25rem] leading-none tabular-nums text-sign" aria-hidden="true">{oldestNumber}{#if oldestOpen !== null}<span class="ml-1 text-xl font-extrabold sm:ml-1.5 sm:text-2xl">{oldestOpen === 1 ? 'day' : 'days'}</span>{/if}</p>
+            <p class="whitespace-nowrap font-display text-[2.5rem] sm:text-[3.25rem] leading-none tabular-nums text-ink" aria-hidden="true">{oldestNumber}{#if oldestOpen !== null}<span class="ml-1 font-mono text-base font-bold sm:ml-1.5 sm:text-lg">{oldestOpen === 1 ? 'day' : 'days'}</span>{/if}</p>
             <span class="sr-only">{oldestSrLabel}</span>
           {:else if i === 1}
-            <p class="font-display text-[2.5rem] font-black sm:text-[3.25rem] leading-none tabular-nums text-sign" aria-hidden="true">{Math.round($weeklyShown).toLocaleString('en-IN')}</p>
+            <p class="font-display text-[2.5rem] sm:text-[3.25rem] leading-none tabular-nums text-ink" aria-hidden="true">{Math.round($weeklyShown).toLocaleString('en-IN')}</p>
             <span class="sr-only">{newThisWeek.toLocaleString('en-IN')}</span>
           {:else if i === 2}
-            <p class="whitespace-nowrap font-display text-[2.5rem] font-black sm:text-[3.25rem] leading-none text-sign">{deepestLevel > 0 ? deepestLevel : '—'}{#if deepestLevel > 0}<span class="ml-1 text-xl font-extrabold sm:text-2xl">of 8</span>{/if}</p>
+            <p class="whitespace-nowrap font-display text-[2.5rem] sm:text-[3.25rem] leading-none text-void">{deepestLevel > 0 ? deepestLevel : '—'}{#if deepestLevel > 0}<span class="ml-1 font-mono text-base font-bold sm:text-lg">of 8</span>{/if}</p>
           {:else}
             <!-- Long single-word states shrink to fit the card instead of being cut off -->
-            <p class="font-display text-[min(3.25rem,15cqi)] font-black uppercase leading-[0.95] text-sign">{bumpiestState || '—'}</p>
+            <p class="font-display text-[min(2.6rem,12cqi)] leading-[0.95] text-cone">{bumpiestState || '—'}</p>
           {/if}
         </div>
 
-        <p class="mt-2 text-[13px] leading-snug text-chalk sm:mt-3 sm:text-[15px]">
+        <p class="mt-2 font-serif text-lg italic leading-snug text-ink-2 sm:mt-3">
           {#if i === 0}and nobody has filled it
           {:else if i === 1}reported in the last 7 days
           {:else if i === 2}{deepest || 'no reports yet'}

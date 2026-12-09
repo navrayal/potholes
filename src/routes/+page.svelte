@@ -5,7 +5,6 @@
   import { Camera } from 'lucide-svelte';
   import SiteHeader from '$lib/components/SiteHeader.svelte';
   import Hero from '$lib/components/Hero.svelte';
-  import HazardStripe from '$lib/components/HazardStripe.svelte';
   import StatsBand from '$lib/components/StatsBand.svelte';
   import FreshSection from '$lib/components/FreshSection.svelte';
   import MapTeaser from '$lib/components/MapTeaser.svelte';
@@ -63,10 +62,11 @@
   }
 
   $: totalHits = localReports.reduce((sum, r) => sum + (r.votes || 0), 0);
-  // The three most hit potholes, shown fanned out in the hero
-  $: podium = [...localReports].sort((a, b) => b.votes - a.votes).slice(0, 3);
+  // The most hit potholes: the top three stand on the Hall of Fame podium, the fourth feeds its tip
+  $: leaders = [...localReports].sort((a, b) => b.votes - a.votes).slice(0, 4);
+  $: podium = leaders.slice(0, 3);
 
-  // The Hall of Fame awards, leaving out the potholes the hero and "Fresh off the road" already show
+  // The Hall of Fame awards, leaving out the potholes the podium and "Fresh off the road" already show
   $: awards = pickAwards(localReports, new Set([...podium, ...freshReports].map(r => String(r.id))));
 
   // Deepest severity on display, for the stats band
@@ -355,14 +355,14 @@
   <meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
-<div class="flex min-h-screen flex-col road-page bg-gallery text-ink">
+<div class="flex min-h-screen flex-col bg-gallery text-ink">
   <SiteHeader onReport={() => localShowUpload = true} />
 
   <!-- Report button within thumb reach on phones, hidden while the hero CTA is visible -->
   <button
     type="button"
     on:click={() => localShowUpload = true}
-    class="fixed inset-x-5 z-30 flex h-14 items-center justify-center gap-2 rounded-md border-2 border-tar bg-sign font-bold text-tar shadow-[0_6px_0_rgb(var(--tar))] transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] active:translate-y-[2px] active:shadow-none sm:hidden
+    class="fixed inset-x-5 z-30 flex h-14 items-center justify-center gap-2 border-[1.5px] border-tar bg-sign font-extrabold text-tar shadow-[3px_3px_0_rgb(var(--tar))] transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--gallery))] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none sm:hidden
       {heroVisible ? 'pointer-events-none translate-y-4 opacity-0' : 'translate-y-0 opacity-100'}"
     style="bottom: calc(1rem + env(safe-area-inset-bottom));"
     aria-hidden={heroVisible}
@@ -374,18 +374,27 @@
 
   <main class="flex-1 overflow-x-clip">
 
-    <!-- Hero -->
+    <!-- Hero, with the depth cross-section -->
     <Hero
-      {podium}
+      reports={localReports}
       totalHits={totalHits}
       {exhibitCount}
       loading={localLoading}
       onReport={() => localShowUpload = true}
-      onSelect={(d: Report) => localSelectedPothole = d}
       onVisibleChange={(v: boolean) => heroVisible = v}
     />
 
-    <HazardStripe />
+    <!-- Hall of Fame: the podium and the awards -->
+    {#if leaders.length >= 3 || awards.length > 0}
+      <HallOfFame
+        {leaders}
+        {awards}
+        {votedIds}
+        soundEnabled={localSoundEnabled}
+        onVote={(id: string | number) => handleVote(String(id))}
+        onSelect={(d: Report) => localSelectedPothole = d}
+      />
+    {/if}
 
     <StatsBand oldestOpen={oldestOpen} {newThisWeek} deepest={deepestName} {deepestLevel} bumpiestState={states[0]?.state ?? ''} />
 
@@ -404,13 +413,6 @@
     <!-- Map teaser -->
     <MapTeaser reports={localReports} />
 
-    <HazardStripe />
-
-    <!-- Hall of Fame -->
-    {#if awards.length > 0}
-      <HallOfFame {awards} onSelect={(d: Report) => localSelectedPothole = d} />
-    {/if}
-
     <!-- State leaderboard -->
     {#if states.length >= 2}
       <StateLeaderboard {states} />
@@ -418,10 +420,10 @@
   </main>
 
   <!-- Extra bottom space on phones keeps the footer above the report button -->
-  <footer class="border-t-4 border-sign asphalt text-sm text-chalk">
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-5 pb-28 pt-10 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:px-8 sm:pb-10">
+  <footer class="border-t-[1.5px] border-tar bg-card text-sm text-ink-2 dark:border-white/20">
+    <div class="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-5 pb-28 pt-10 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:px-8 sm:pb-10">
       <div class="sm:max-w-lg">
-        <p class="text-xl font-extrabold text-white">Drive slow. Report what you hit.</p>
+        <p class="font-display text-xl text-ink">Drive slow. Report what you hit.</p>
         <p class="mt-1.5">Run by residents, not by any government body. All content is crowdsourced. I take no responsibility for image accuracy, authenticity, or ownership.</p>
       </div>
       <p class="text-[13px] sm:max-w-xs sm:text-right">
@@ -433,12 +435,12 @@
           { name: 'TensorFlow.js', url: 'https://www.tensorflow.org/js' },
           { name: 'OpenStreetMap', url: 'https://www.openstreetmap.org' }
         ] as tech, i}
-          {i > 0 ? ', ' : ''}<a href={tech.url} target="_blank" rel="noopener noreferrer" class="text-white underline decoration-sign/60 underline-offset-2 hover:text-sign">{tech.name}</a>
+          {i > 0 ? ', ' : ''}<a href={tech.url} target="_blank" rel="noopener noreferrer" class="font-semibold text-ink underline decoration-sign underline-offset-2 hover:text-cone">{tech.name}</a>
         {/each}
       </p>
       <!-- Keyboard shortcuts: not shown on phones, which have no keyboard -->
-      <p class="meta-list hidden text-[13px] text-chalk/70 sm:block sm:w-full sm:text-right">
-        <span><kbd class="text-white/80">[M]</kbd> map</span><span><kbd class="text-white/80">[U]</kbd> upload</span><span><kbd class="text-white/80">[D]</kbd> dark</span>
+      <p class="meta-list hidden font-mono text-xs uppercase tracking-wider text-ink-3 sm:block sm:w-full sm:text-right">
+        <span><kbd class="text-ink">[M]</kbd> map</span><span><kbd class="text-ink">[U]</kbd> upload</span><span><kbd class="text-ink">[D]</kbd> dark</span>
       </p>
     </div>
   </footer>

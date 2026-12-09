@@ -19,25 +19,27 @@
 
   $: pathname = $page.url.pathname;
 
-  const reportClass = 'btn-sign hidden h-10 px-4 text-sm sm:flex';
+  const reportClass = 'btn-sign hidden h-10 px-4 text-sm font-extrabold hover:bg-tar hover:text-sign sm:flex';
 </script>
 
-<header class="sticky top-0 z-30 border-b-4 border-sign asphalt text-white">
-  <div class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-5 sm:gap-4 sm:px-8">
-    <a href="/" class="flex min-w-0 items-center gap-2.5">
-      <span class="relative flex h-[30px] w-[30px] flex-none items-center justify-center" aria-hidden="true">
-        <span class="sign-diamond absolute inset-0 rounded-[4px]"></span>
-        <Logo size="18" color="rgb(var(--tar))" className="relative -rotate-45 flex-shrink-0" />
+<header class="sticky top-0 z-40 border-b-[1.5px] border-tar bg-gallery/95 backdrop-blur-sm dark:border-white/20">
+  <div class="mx-auto flex h-[60px] w-full max-w-[1440px] items-center justify-between gap-2 px-5 sm:gap-4 sm:px-8">
+    <a href="/" class="group flex min-w-0 items-center gap-2.5">
+      <span class="flex h-9 w-9 flex-none items-center justify-center border-[1.5px] border-tar bg-tar transition-colors group-hover:bg-interstate" aria-hidden="true">
+        <Logo size="24" color="rgb(var(--sign))" className="flex-shrink-0" />
       </span>
-      <span class="hidden truncate text-xl font-black text-white sm:inline">MarkMyPothole</span>
+      <span class="hidden leading-none sm:block">
+        <span class="block font-display text-xl tracking-tight text-ink">MarkMyPothole</span>
+        <span class="mt-1 block font-mono text-xs uppercase tracking-[0.14em] text-ink-3">India's pothole museum</span>
+      </span>
     </a>
-    <div class="flex h-16 items-center gap-1 sm:gap-2">
-      <nav aria-label="Main" class="flex h-full items-stretch">
+    <div class="flex items-center gap-1.5 sm:gap-3">
+      <nav aria-label="Main" class="flex items-center gap-1 sm:gap-1.5">
         {#each links as link (link.href)}
           <a
             href={link.href}
             aria-current={pathname === link.href ? 'page' : undefined}
-            class="flex items-center border-b-2 px-1.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign sm:px-3 {pathname === link.href ? 'border-sign text-white' : 'border-transparent text-white/75 hover:text-white'}"
+            class="border-[1.5px] px-3 py-1.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign {pathname === link.href ? 'border-tar bg-tar text-sign dark:border-white/20' : 'border-transparent text-ink/75 hover:bg-card hover:text-ink'}"
           >{link.label}</a>
         {/each}
       </nav>

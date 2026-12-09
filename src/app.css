@@ -3,74 +3,75 @@
 @tailwind utilities;
 
 /* Theme colours as RGB channels, used by tailwind.config.js.
-   One colour family: road-sign yellow in a few shades, plus black and asphalt greys */
+   Street-zine palette: concrete page, bone cards, ink lines, caution yellow */
 :root {
-  --gallery: 245 240 225;
-  --card: 255 255 255;
-  --raised: 255 251 234;
-  --ink: 17 17 17;
-  --ink-2: 74 70 62;
-  --ink-3: 99 94 84;
-  --sign: 246 196 0;
+  --gallery: 239 236 228; /* concrete */
+  --card: 250 248 243; /* bone */
+  --raised: 226 221 208;
+  --ink: 22 22 21;
+  --ink-2: 70 68 63;
+  --ink-3: 94 92 86; /* muted */
+  --sign: 244 196 0; /* caution */
   --sign-light: 255 216 77;
   --sign-ink: 138 106 0;
   color-scheme: light;
 }
 
-/* Road colours: the same in light and dark, for signs and asphalt surfaces.
-   tar is sign black, road is the asphalt base, road-raised a lifted panel on it,
-   road-line the divider lines on asphalt, chalk the quiet text on asphalt */
+/* Colours that stay the same in light and dark.
+   tar is the ink line colour, road the asphalt base, road-raised a lifted panel on it,
+   road-line the divider lines on asphalt, chalk the quiet text on asphalt.
+   cone, interstate and void are the accent colours */
 :root {
-  --tar: 17 17 17;
-  --road: 28 29 31;
-  --road-raised: 35 36 39;
+  --tar: 22 22 21;
+  --edge: 22 22 21;
+  --road: 21 23 25;
+  --road-raised: 31 34 38;
   --road-line: 58 59 62;
   --chalk: 201 197 188;
+  --cone: 232 74 26;
+  --interstate: 23 107 69;
+  --void: 124 58 237;
 }
 
 /* Fonts: change a family here (and its import in src/routes/+layout.svelte).
-   display: big headlines, section titles and big numbers, condensed like city signage
-   body: everything else, a sturdy plain grotesque that stays readable small */
+   display: heavy headlines and big numbers; serif: italic accent lines;
+   body: everything else; mono: small labels, specs and counts */
 :root {
-  --font-display: 'Big Shoulders Variable', 'Arial Narrow', system-ui, sans-serif;
-  --font-body: 'Archivo Variable', system-ui, sans-serif;
+  --font-display: 'Archivo Black', 'Arial Black', system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-body: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, Consolas, monospace;
 }
 
-/* Asphalt: the road surface behind the dark sections (header, hero, bands, footer).
-   Change the picture, its tile size, or how much the dark tint hides it here.
-   The tint keeps white and yellow text readable over the gravel. */
-:root {
-  --asphalt-texture: url('/textures/asphalt.webp');
-  --asphalt-size: 256px;
-  --asphalt-tint: rgb(var(--road) / 0.45);
-  /* Dark mode only: the whole page sits on fainter asphalt, so cards stay calm on top */
-  --asphalt-page-tint: rgb(var(--road) / 0.78);
-}
-.asphalt,
-.road-board {
-  background-color: rgb(var(--road));
-  background-image: linear-gradient(var(--asphalt-tint), var(--asphalt-tint)), var(--asphalt-texture);
-  background-size: auto, var(--asphalt-size);
-  background-repeat: repeat;
-}
-.dark .road-page {
-  background-image: linear-gradient(var(--asphalt-page-tint), var(--asphalt-page-tint)), var(--asphalt-texture);
-  background-size: auto, var(--asphalt-size);
-  background-repeat: repeat;
-}
-
-/* Dark: asphalt at night; the yellow stays the same, the ink flips */
+/* Dark: the concrete goes to night asphalt; the yellow stays the same, the ink flips */
 .dark {
-  --gallery: 28 29 31;
-  --card: 35 36 39;
-  --raised: 42 43 46;
-  --ink: 244 239 225;
+  --gallery: 21 23 25;
+  --card: 31 34 38;
+  --raised: 42 45 50;
+  --ink: 239 236 228;
   --ink-2: 201 197 188;
   --ink-3: 160 155 146;
-  --sign: 246 196 0;
+  --sign: 244 196 0;
   --sign-light: 255 216 77;
   --sign-ink: 255 216 77;
+  --edge: 201 197 188;
   color-scheme: dark;
+}
+
+/* Paper speckle over the whole page, very faint */
+.concrete-grain {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 90;
+  opacity: 0.042;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Painted yellow lane dashes along the edge of a band */
+.road-dashes {
+  height: 4px;
+  background-image: repeating-linear-gradient(90deg, rgb(var(--sign)) 0 36px, transparent 36px 68px);
 }
 
 * {
@@ -80,9 +81,9 @@
 
 body {
   font-family: var(--font-body);
-  /* Hide scrollbar for Chrome, Safari and Opera */
-  -ms-overflow-style: none;  /* IE and Edge */
-  scrollbar-width: none;  /* Firefox */
+  background-color: rgb(var(--gallery));
+  color: rgb(var(--ink));
+  overflow-x: hidden;
   /* iOS safe area support - extend background to edges */
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
@@ -92,6 +93,13 @@ body {
 
 h1, h2 {
   font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+/* Numbers line up in columns */
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 html {
@@ -109,11 +117,11 @@ html {
    .maplibregl-map in front beats the map SDK's own stylesheet, which loads later */
 .maplibregl-map .maplibregl-popup-content {
   padding: 12px 36px 12px 14px;
-  border: 2px solid rgb(var(--tar));
-  border-radius: 8px;
+  border: 1.5px solid rgb(var(--tar));
+  border-radius: 0;
   background: rgb(var(--card));
   color: rgb(var(--ink));
-  box-shadow: 4px 4px 0 rgb(var(--tar));
+  box-shadow: 3px 3px 0 rgb(var(--tar));
   font-size: 14px;
   line-height: 1.5;
 }
@@ -161,8 +169,16 @@ html {
   font-size: 14px;
 }
 
+/* Thin ink scrollbar on concrete */
 ::-webkit-scrollbar {
-  display: none;
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: rgb(var(--gallery));
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--ink));
 }
 
 /* --- Motion layer (all decorative; disabled for reduced-motion users) --- */
@@ -198,11 +214,6 @@ html {
   .shimmer { animation: shimmer 1.6s linear infinite; }
 }
 
-/* Hazard stripe: yellow and black diagonal bands, like the barriers at road works */
-.hazard {
-  background: repeating-linear-gradient(-45deg, rgb(var(--sign)) 0 18px, rgb(var(--tar)) 18px 36px);
-}
-
 /* Text selection: sign yellow, ink text */
 ::selection {
   background-color: rgb(var(--sign));
@@ -223,25 +234,40 @@ html {
 
 /* --- Shared pieces: change a look here and every use follows --- */
 @layer components {
-  /* Yellow sign button. Size it with padding and height where it is used */
+  /* Offset card: bone stock, thin ink border and a hard shadow that grows on hover */
+  .tactile-card {
+    @apply border-[1.5px] border-edge bg-card shadow-[3px_3px_0_rgb(var(--edge))];
+    transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .tactile-card:hover {
+    @apply -translate-x-[1.5px] -translate-y-[2px] shadow-[5px_5px_0_rgb(var(--edge))];
+  }
+  /* Offset button: lifts on hover, presses flat on click. Set its colours where it is used */
+  .tactile-btn {
+    @apply border-[1.5px] border-edge shadow-[3px_3px_0_rgb(var(--edge))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sign focus-visible:ring-offset-2;
+    transition: transform 100ms ease, box-shadow 100ms ease, background-color 120ms ease, color 120ms ease;
+  }
+  .tactile-btn:hover {
+    @apply -translate-x-px -translate-y-px shadow-[4px_4px_0_rgb(var(--edge))];
+  }
+  .tactile-btn:active {
+    @apply translate-x-[2px] translate-y-[2px] shadow-none;
+  }
+  /* Yellow caution button. Size it with padding and height where it is used */
   .btn-sign {
-    @apply inline-flex items-center justify-center gap-2 rounded-md border-2 border-tar bg-sign font-bold text-tar transition-colors hover:bg-sign-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-transparent;
+    @apply tactile-btn inline-flex items-center justify-center gap-2 bg-sign font-bold text-tar hover:bg-sign-light;
   }
-  /* Add to .btn-sign for the hard black shadow that presses in on hover */
-  .btn-press {
-    @apply shadow-[4px_4px_0_rgb(var(--tar))] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:bg-sign hover:shadow-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none;
-  }
-  /* Small yellow label with a black border, like a sign plate */
+  /* Small mono label with an ink border, like a spec plate */
   .sign-tag {
-    @apply inline-flex items-center gap-2 rounded-md border-2 border-tar bg-sign px-2.5 py-1 text-sm font-extrabold text-tar;
+    @apply inline-flex items-center gap-2 border-[1.5px] border-tar bg-sign px-2.5 py-1 font-mono text-xs font-bold uppercase tracking-wider text-tar;
   }
   /* Yellow warning diamond. Set its size where it is used */
   .sign-diamond {
-    @apply rotate-45 border-2 border-tar bg-sign;
+    @apply rotate-45 border-[1.5px] border-tar bg-sign;
   }
-  /* Asphalt panel with white text, dark in both themes */
-  .road-board {
-    @apply rounded-xl border-[3px] border-tar text-white dark:border-white/15;
+  /* Mono eyebrow above a heading: small, bold, spaced out */
+  .eyebrow {
+    @apply font-mono text-xs font-bold uppercase tracking-[0.14em];
   }
   /* Loading placeholders: a dark road block where a photo will be, and grey bars for text.
      Use with .shimmer for the moving sweep */
@@ -250,7 +276,7 @@ html {
     --shimmer-glow: rgb(255 255 255 / 0.07);
   }
   .skeleton-line {
-    @apply rounded-sm bg-ink/10;
+    @apply bg-ink/10;
   }
   /* Every pothole photo frame: same backing and the same slight lift in contrast */
   .photo {

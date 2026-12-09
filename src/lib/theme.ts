@@ -15,7 +15,7 @@ export function applyTheme(dark: boolean) {
   darkMode.set(dark);
   document.documentElement.classList.toggle('dark', dark);
   // The page background of the theme just applied
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tokenHex('gallery', dark ? '#1c1d1f' : '#f5f0e1'));
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tokenHex('gallery', dark ? '#151719' : '#EFECE4'));
   localStorage.setItem('theme', dark ? 'dark' : 'light');
 }
 
